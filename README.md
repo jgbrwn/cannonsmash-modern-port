@@ -18,18 +18,20 @@ not quietly change how the game plays.
 
 ## Play
 
-**[Download v0.1.0-preview.1](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.1)**
+**[Download v0.1.0-preview.2](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.2)**
 
-- [Windows 10/11 x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-windows-amd64.zip) — unzip and run `csmash.exe`.
-- [macOS 13+ Apple Silicon](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-macos-arm64.zip) — unzip and open `CannonSmash Modern.app`.
-- [Linux x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-linux-amd64.tar.gz) — extract and run `./csmash`.
-- [SHA-256 checksums](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/SHA256SUMS) for the native packages and exact tagged source.
+- [Windows 10/11 x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.2/cannonsmash-modern-v0.1.0-preview.2-windows-amd64.zip) — unzip and run `csmash.exe`.
+- [macOS 13+ Apple Silicon](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.2/cannonsmash-modern-v0.1.0-preview.2-macos-arm64.zip) — unzip and open `CannonSmash Modern.app`.
+- [Linux x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.2/cannonsmash-modern-v0.1.0-preview.2-linux-amd64.tar.gz) — extract and run `./csmash`.
+- [SHA-256 checksums](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.2/SHA256SUMS) for the native packages and exact tagged source.
 
 Each published package includes all game assets, startup instructions, licenses
 and notices. You do **not** need Go, the original game or an asset download.
 Choose **LOW** in Options for underpowered graphics hardware.
 
-These are CI-built preview binaries, not signed store releases. macOS builds
+Preview 2 archives were downloaded and checksum-verified; the published Linux
+binary also passed an isolated OpenGL launch test. These are CI-built preview
+binaries, not signed store releases. macOS builds
 are currently arm64 and unnotarized; see [release requirements and
 troubleshooting](docs/RELEASES.md). Windows/macOS runtime feedback is
 especially useful. Linux receives a real OpenGL smoke test in CI.

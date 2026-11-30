@@ -33,8 +33,9 @@ not repeatedly lose sight of its original goals.
 - [x] Public README, current real screenshots and documented fidelity target.
 - [x] Native CI/package definitions for Windows x64, macOS arm64 and Linux x64.
 - [x] Pass the public native CI matrix and publish
-      [v0.1.0-preview.1](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.1)
+      [v0.1.0-preview.2](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.2)
       with downloadable Windows/macOS/Linux archives and SHA-256 checksums.
+      Preview 2 adds the default Classic compatibility preview and desktop UX.
       Published assets were downloaded and verified; the extracted Linux
       binary also passed an isolated OpenGL launch test.
 - [ ] Test the actual Windows/macOS archives interactively, record OS/GPU/audio
