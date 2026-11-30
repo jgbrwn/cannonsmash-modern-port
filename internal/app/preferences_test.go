@@ -114,3 +114,21 @@ func TestAudioOptionsRoundTripAndOptionEditing(t *testing.T) {
 		t.Fatal("volume controls must wrap at 0 and 100")
 	}
 }
+
+func TestFullscreenOptionAppearsAndPersistsWithoutOverridingOtherSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	g := &Game{settingsPath: path, sound: audio.New(false), fullscreen: false,
+		setup: defaultMatchSetup(), camera: 1, showTrail: true, originalModel: true}
+	items := g.optionsItems()
+	if items[len(items)-1].Label != "FULLSCREEN  /  OFF" {
+		t.Fatalf("fullscreen option missing: %+v", items[len(items)-1])
+	}
+	// Exercise the preference boundary without requiring a real window in unit
+	// tests; Run/setFullscreen performs the corresponding raylib window toggle.
+	g.fullscreen = true
+	g.savePreferences()
+	stored, err := settings.Load(path)
+	if err != nil || !stored.Fullscreen || stored.Camera != 1 || !stored.Trail || !stored.OriginalModel {
+		t.Fatalf("fullscreen or neighboring settings not persisted: %+v %v", stored, err)
+	}
+}

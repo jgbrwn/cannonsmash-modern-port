@@ -131,6 +131,7 @@ func Run() error {
 	defer g.scene.Close()
 	defer g.hud.Close()
 	defer g.sound.Close()
+	defer rl.ShowCursor()
 	g.benchmark.msaa = rl.IsWindowState(rl.FlagMsaa4xHint)
 	g.newMatch()
 	if prefs.Fullscreen && f.benchmarkFrames == 0 && !rl.IsWindowState(rl.FlagBorderlessWindowedMode) {
@@ -174,6 +175,7 @@ func (g *Game) loop() error {
 		} // do not spiral after a dragged window or breakpoint
 		g.elapsed += dt
 		g.globalInput()
+		g.updateCursorVisibility()
 		g.sound.Update()
 		switch g.screen {
 		case menuScreen:
@@ -231,10 +233,36 @@ func (g *Game) reportBenchmark() error {
 	return nil
 }
 
+// cursorHiddenDuringPlay deliberately hides only the OS cursor, not pointer
+// position. raylib DisableCursor would switch to relative input and change the
+// original absolute 800x600 mouse mechanics.
+func cursorHiddenDuringPlay(active, focused bool) bool { return active && focused }
+
+func (g *Game) updateCursorVisibility() {
+	active := g.screen == playScreen && !g.paused && !g.match.Snapshot().GameOver
+	hide := cursorHiddenDuringPlay(active, rl.IsWindowFocused())
+	if hide == rl.IsCursorHidden() {
+		return
+	}
+	if hide {
+		rl.HideCursor()
+	} else {
+		rl.ShowCursor()
+	}
+}
+
+func (g *Game) setFullscreen(enabled bool) {
+	if enabled == g.fullscreen {
+		return
+	}
+	rl.ToggleBorderlessWindowed()
+	g.fullscreen = enabled
+	g.savePreferences()
+}
+
 func (g *Game) globalInput() {
 	if rl.IsKeyPressed(rl.KeyF11) {
-		rl.ToggleBorderlessWindowed()
-		g.fullscreen = !g.fullscreen
+		g.setFullscreen(!g.fullscreen)
 	}
 	if rl.IsKeyPressed(rl.KeyM) {
 		g.sound.Toggle()

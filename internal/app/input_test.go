@@ -52,3 +52,22 @@ func TestViewOffsetsDecayAfterSwingAndRemainPerPlayer(t *testing.T) {
 		t.Fatal("new match view state not reset")
 	}
 }
+
+func TestCursorVisibilityRestoresPointerOutsideActivePlay(t *testing.T) {
+	for _, test := range []struct {
+		name                    string
+		active, focused, hidden bool
+	}{
+		{"active windowed play", true, true, true},
+		{"active fullscreen play uses same rule", true, true, true},
+		{"pause or menu", false, true, false},
+		{"unfocused window", true, false, false},
+		{"unfocused menu", false, false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := cursorHiddenDuringPlay(test.active, test.focused); got != test.hidden {
+				t.Fatalf("cursorHiddenDuringPlay(%t, %t) = %t, want %t", test.active, test.focused, got, test.hidden)
+			}
+		})
+	}
+}

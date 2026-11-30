@@ -42,6 +42,7 @@ func (g *Game) optionsItems() []render.MenuItem {
 		{Label: "BALL TRAIL  /  " + onOff(g.showTrail), Detail: "Presentation only; T also works in a match", Key: "← →"},
 		{Label: "CAMERA  /  " + cameraName(g.camera), Detail: "Used for the next match; C cycles views in play", Key: "← →"},
 		{Label: "PLAYERS  /  " + modelName(g.originalModel), Detail: "Original DAT animation or lightweight procedural models", Key: "← →"},
+		{Label: "FULLSCREEN  /  " + onOff(g.fullscreen), Detail: "Borderless fullscreen; F11 also works everywhere", Key: "← →"},
 	}
 }
 
@@ -75,6 +76,8 @@ func (g *Game) adjustOption(row, direction int) {
 		g.camera = (g.camera + direction + 3) % 3
 	case 9:
 		g.originalModel = !g.originalModel
+	case 10:
+		g.setFullscreen(!g.fullscreen)
 	}
 	g.sound.Configure(opts)
 	g.savePreferences()

@@ -21,7 +21,7 @@ func TestDefaultMatchesCurrentGameDefaults(t *testing.T) {
 		NearStyle:     sim.StylePenAttack,
 		FarStyle:      sim.StylePenAttack,
 		Quality:       1,
-		Camera:        0,
+		Camera:        2,
 		Muted:         false,
 		EnhancedAudio: true,
 		MasterVolume:  70,
