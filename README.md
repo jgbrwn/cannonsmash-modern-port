@@ -135,7 +135,7 @@ libraries. On Debian/Ubuntu:
 ```sh
 sudo apt install build-essential pkg-config libgl1-mesa-dev libwayland-dev \
   libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
-  libxcursor-dev libxi-dev
+  libxcursor-dev libxi-dev libdrm-dev libgbm-dev
 
 go build -trimpath -o build/csmash ./cmd/csmash
 ./build/csmash

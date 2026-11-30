@@ -29,7 +29,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config file libgl1-mesa-dev libwayland-dev \
+            build-essential pkg-config file libgl1-mesa-dev libwayland-dev libdrm-dev libgbm-dev \
             libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libxi-dev
       - name: Verify formatting
@@ -81,6 +81,9 @@ jobs:
         run: |
           go test ./...
           go build -trimpath -ldflags='-s -w' -o build/csmash ./cmd/csmash
+          go version -m build/csmash
+          go version -m build/csmash | grep "vcs.revision=${{ github.sha }}"
+          go version -m build/csmash | grep 'vcs.modified=false'
           file build/csmash
           if [ "${{ matrix.target }}" = windows ]; then
             file build/csmash | grep -E 'PE32\+.*x86-64|PE32\+.*x86_64'
@@ -107,7 +110,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config file libgl1-mesa-dev libwayland-dev \
+            build-essential pkg-config file libgl1-mesa-dev libwayland-dev libdrm-dev libgbm-dev \
             libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libxi-dev
       - name: Native build and package
@@ -116,6 +119,8 @@ jobs:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
         run: |
           go build -trimpath -ldflags='-s -w' -o build/csmash ./cmd/csmash
+          go version -m build/csmash | grep "vcs.revision=${{ github.sha }}"
+          go version -m build/csmash | grep 'vcs.modified=false'
           file build/csmash | grep 'ELF 64-bit LSB.*x86-64'
           ./scripts/package-release.sh "$VERSION" linux amd64 build/csmash dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -142,7 +147,8 @@ jobs:
           path: release
           merge-multiple: true
       - name: Combined SHA-256 checksums
-        run: cat release/SHA256SUMS-* > release/SHA256SUMS
+        run: |
+          (cd release && sha256sum ./*.zip ./*.tar.gz > SHA256SUMS)
       - name: Publish prerelease binaries
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:

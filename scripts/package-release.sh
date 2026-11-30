@@ -16,6 +16,7 @@ STAGE=$(mktemp -d "${TMPDIR:-/tmp}/csmash-package.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 NAME="cannonsmash-modern-${VERSION}-${OS}-${ARCH}"
 PACKAGE="$STAGE/$NAME"
+umask 022
 mkdir -p "$PACKAGE/licenses" "$OUTPUT"
 for file in LICENSE NOTICE README.md; do cp "$ROOT/$file" "$PACKAGE/$file"; done
 cp "$ROOT/packaging/README.txt" "$PACKAGE/START-HERE.txt"

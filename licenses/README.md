@@ -18,7 +18,7 @@ The following are the exact notices for the versions recorded in `go.mod`:
   Bitstream/Arev notices; `DejaVu-source-provenance.txt` records the unmodified
   Debian source/package provenance in release archives.
 
-Sources: <https://github.com/gen2brain/raylib-go/tree/v0.63.0/raylib>,
+Sources: <https://github.com/gen2brain/raylib-go/tree/aa2eb8968eea83ed735a9d8a03adf7c079dd9290/raylib>,
 <https://github.com/ebitengine/purego/tree/v0.10.2>, and
 <https://github.com/jupiterrider/ffi/tree/v0.8.0>. Dependency licenses are
 not relicensed under the GPL; they are reproduced alongside it. When updating
