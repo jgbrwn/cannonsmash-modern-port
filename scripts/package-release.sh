@@ -48,5 +48,12 @@ if [ "$OS" = windows ]; then
 else
   tar -C "$STAGE" -czf "$OUTPUT/$NAME.tar.gz" "$NAME"
 fi
-( CDPATH= cd -- "$OUTPUT" && shasum -a 256 "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
+if command -v sha256sum >/dev/null 2>&1; then
+  ( CDPATH= cd -- "$OUTPUT" && sha256sum "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
+elif command -v shasum >/dev/null 2>&1; then
+  ( CDPATH= cd -- "$OUTPUT" && shasum -a 256 "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
+else
+  echo "SHA-256 checksum tool not found" >&2
+  exit 1
+fi
 printf '%s\n' "$OUTPUT/$NAME.$([ "$OS" = windows ] && echo zip || echo tar.gz)"
