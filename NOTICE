@@ -1,0 +1,25 @@
+CannonSmash Modern
+Copyright (C) 2026 CannonSmash Modern contributors
+
+This is a derivative port of CannonSmash.
+Original CannonSmash: Copyright (C) 2000-2008 Kanna Yoshihiro and contributors.
+Original project: https://github.com/nan/cannonsmash
+Reference revision: 31262b4ae8d0ee9b6e08418250385a4f2850f69a
+
+The original and this derivative are licensed under GNU GPL version 2 or
+(at your option) any later version. See LICENSE. Original game assets are
+retained under the same distribution terms; see docs/PROVENANCE.md.
+
+The original credits identify:
+  Kanna Yoshihiro - main programmer
+  Naoki Miyazaki - PenDrive motion
+  Satoshi Yoshioka - Shakehand Cut motion
+  Yosuke Matsumura - sound
+  Kanna Yoshihiro - model and program
+  Akira Inoue - English translation
+  Christian Thumer - French translation and sound
+  Miguel Santana - Portuguese translation and sound
+
+The bundled raylib-go bindings and raylib have their own licenses, available
+from their respective projects. DejaVu fonts retain their included license.
+No endorsement by the original authors is implied.

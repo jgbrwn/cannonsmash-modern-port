@@ -1,0 +1,6 @@
+reference/
+/dist/
+/build/
+*.test
+*.out
+.csmash/
