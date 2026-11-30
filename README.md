@@ -13,7 +13,8 @@ A lightweight, source-faithful desktop port of **CannonSmash**, written in Go wi
 - Original service rotation, scoring and game endings for 5, 11 or 21 points.
 - Original 20-part DAT player meshes, all eight 50-frame animation clips, source-derived leg IK and visual-only predicted body reach, with readable opaque materials by default.
 - Modern procedural court, lightweight shader, ball trail and target marker, three cameras, scalable quality controls, pause/rematch and original PCM sound effects/score calls.
-- Headless deterministic simulation tests and a virtual-display OpenGL smoke test.
+- Persistent per-user match/presentation settings, a dedicated options screen and safe recovery from invalid configuration.
+- Headless deterministic simulation tests, multi-match soak coverage and real OpenGL frame benchmarks.
 
 ## Controls
 
@@ -33,6 +34,7 @@ A lightweight, source-faithful desktop port of **CannonSmash**, written in Go wi
 | `C` | Cycle tactical, broadcast and original-inspired cameras |
 | `T` | Toggle ball trail |
 | `F1` | Simulation status overlay |
+| `O` (menu) | Persistent graphics, sound, trail, camera and model options |
 | `F2` | Cycle graphics quality |
 | `F3` | Save a PNG screenshot |
 | `F4` | Toggle original animated / procedural modern players |
@@ -61,12 +63,34 @@ Runtime shaders, fonts, sounds and models are embedded with `go:embed`; the exec
 
 ```sh
 ./build/csmash -width 960 -height 600 -fps 60
-./build/csmash -mute
+./build/csmash -mute                 # temporary mute, without changing preference
 ./build/csmash -demo                 # launch into a diagnostic match
+./build/csmash -no-save              # defaults; never read/write settings
 ./build/csmash -mute -smoke-frames 10 -screenshot /tmp/csmash.png
 ```
 
 Windows and macOS use the same Go entry point, but native CGo toolchains and platform packaging still need CI/release validation. Do not mistake the current Linux build for a completed cross-platform release.
+
+## Settings and low-spec rendering
+
+Settings use the platform per-user config directory (`$XDG_CONFIG_HOME` or
+`~/.config` on Linux) under `cannonsmash-modern/settings.json`. Writes are
+validated and atomic. A malformed or unsupported file falls back to defaults
+without blocking play. `-settings PATH` is available for isolated testing;
+`-no-save` bypasses loading and saving entirely.
+
+**LOW** disables MSAA on the next launch and simplifies arena geometry, shadows,
+trail and impact effects. **BALANCED** and **HIGH** retain MSAA and progressively
+more presentation detail. None changes physics, input, AI or scoring. Measure a
+complete rendered match with:
+
+```sh
+./build/csmash -mute -benchmark-quality 0 -benchmark-frames 300 -width 960 -height 640 -fps 1000
+```
+
+The opt-in benchmark discards 30 warmup frames, then prints mean/p50/p95/p99/max
+frame milliseconds, actual MSAA state, fixed simulation ticks and event counts.
+It is not a cross-platform certification: compare presets on the target machine.
 
 ## Verify
 
@@ -91,13 +115,15 @@ assets/              redistributable original assets and modern replacements
 docs/                architecture, fidelity ledger, provenance
 ```
 
-Rendering never advances physics. The visual `m_diff` reach is projected from a cloned ball, retained per view and decayed on simulation ticks; it cannot change collisions, AI or scoring. The application accumulates wall time and executes at most twelve 10 ms steps per frame, dropping excess elapsed time after long stalls rather than entering a spiral of death. Simulation RNG is match-local and deterministic in Go; libc `rand()` sequences were platform-dependent and are not claimed to be reproduced exactly.
+Rendering never advances physics. The visual `m_diff` reach is projected from a cloned ball, retained per view and decayed on simulation ticks; it cannot change collisions, AI or scoring. `internal/settings` contains only validated preferences and imports no renderer. The application accumulates wall time and executes at most twelve 10 ms steps per frame, dropping excess elapsed time after long stalls rather than entering a spiral of death. Simulation RNG is match-local and deterministic in Go; libc `rand()` sequences were platform-dependent and are not claimed to be reproduced exactly.
 
 ## Fidelity scope
 
 The authoritative reference is `nan/cannonsmash` at commit `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (CannonSmash 0.7.0). The TypeScript remake is not used as the physics authority. Original quirks such as center-point collision tests, delayed serve swings, status-derived point attribution, and the lack of a two-point requirement in five-point mode are intentionally documented rather than silently changed.
 
-Still ahead: training/practice, smash replays, configuration persistence, native releases and broader differential playtesting against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
+The long soak completes 81 games across all style pairings and match lengths (585,505 ticks), checks invariants/scoring/events and repeats deterministic replays. It exercises 3,592 rally hits, including 1,808 driven human returns and all four serve types. It complements—not replaces—recorded human play and original C++ differential traces.
+
+Still ahead: training/practice, smash replays, recorded human-input regressions, native releases and broader differential playtesting against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
 
 ## License and provenance
 

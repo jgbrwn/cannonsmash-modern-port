@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -22,59 +23,94 @@ const (
 	playScreen
 	helpScreen
 	setupScreen
+	optionsScreen
 )
 
 type Game struct {
-	screen          screen
-	match           *sim.Match
-	scene           *render.Scene
-	hud             *render.HUD
-	sound           *audio.Bank
-	level           sim.Level
-	setup           matchSetup
-	setupSelection  int
-	quality, camera int
-	menuSelection   int
-	paused          bool
-	debug           bool
-	showTrail       bool
-	originalModel   bool
-	bodyOffsets     [2]sim.BodyOffset
-	trail           []render.Vec3
-	accumulator     float64
-	last            time.Time
-	input           sim.Input
-	message         string
-	messageTime     float64
-	impact          float64
-	elapsed         float64
-	quit            bool
-	demo            bool
-	autoExit        int
-	shotPath        string
-	shotTaken       bool
-	flags           configFlags
+	screen           screen
+	match            *sim.Match
+	scene            *render.Scene
+	hud              *render.HUD
+	sound            *audio.Bank
+	level            sim.Level
+	setup            matchSetup
+	setupSelection   int
+	optionsSelection int
+	quality, camera  int
+	menuSelection    int
+	paused           bool
+	debug            bool
+	showTrail        bool
+	originalModel    bool
+	bodyOffsets      [2]sim.BodyOffset
+	trail            []render.Vec3
+	accumulator      float64
+	last             time.Time
+	input            sim.Input
+	message          string
+	messageTime      float64
+	impact           float64
+	elapsed          float64
+	quit             bool
+	demo             bool
+	autoExit         int
+	shotPath         string
+	shotTaken        bool
+	flags            configFlags
+	benchmark        benchmarkState
+	settingsPath     string
+	settingsMessage  string
+	muteOverride     bool
+	fullscreen       bool
 }
 
 type configFlags struct {
 	mute               bool
 	width, height, fps int
+	benchmarkFrames    int
+	benchmarkQuality   int
+}
+
+type benchmarkState struct {
+	frames    []float64
+	startTick uint64
+	msaa      bool
+	points    int
+	serves    int
+	hits      int
 }
 
 func Run() error {
 	var f configFlags
-	flag.BoolVar(&f.mute, "mute", false, "disable audio")
+	flag.BoolVar(&f.mute, "mute", false, "disable audio for this run without changing saved preference")
+	noSave := flag.Bool("no-save", false, "do not load or save user settings (testing only)")
+	settingsFile := flag.String("settings", "", "override settings file path (testing only)")
 	flag.IntVar(&f.width, "width", 1280, "window width")
 	flag.IntVar(&f.height, "height", 800, "window height")
 	flag.IntVar(&f.fps, "fps", 120, "maximum rendering FPS; simulation remains 100 Hz")
 	demo := flag.Bool("demo", false, "start directly in a match (also useful for smoke tests)")
 	exit := flag.Int("smoke-frames", 0, "exit after N frames (testing only)")
 	shot := flag.String("screenshot", "", "save a screenshot before exiting (testing only)")
+	benchmarkFrames := flag.Int("benchmark-frames", 0, "benchmark N real frames and exit (testing only; 30 warmup frames)")
+	benchmarkQuality := flag.Int("benchmark-quality", -1, "quality preset for -benchmark-frames: 0 low, 1 balanced, 2 high")
 	flag.Parse()
 	if f.width < 640 || f.height < 400 || f.fps < 30 {
 		return fmt.Errorf("minimum window 640x400 and fps 30")
 	}
-	rl.SetConfigFlags(rl.FlagWindowResizable | rl.FlagMsaa4xHint | rl.FlagVsyncHint)
+	f.benchmarkFrames, f.benchmarkQuality = *benchmarkFrames, *benchmarkQuality
+	if f.benchmarkFrames < 0 || f.benchmarkQuality < -1 || f.benchmarkQuality > 2 || (f.benchmarkFrames == 0 && f.benchmarkQuality >= 0) {
+		return fmt.Errorf("benchmark requires positive frames and optional quality 0..2")
+	}
+	prefs, settingsPath, settingsWarning := loadPreferences(*settingsFile, *noSave)
+	initialQuality := prefs.Quality
+	if f.benchmarkQuality >= 0 {
+		initialQuality = f.benchmarkQuality
+	}
+	flags := uint32(rl.FlagWindowResizable | rl.FlagVsyncHint)
+	if initialQuality > 0 {
+		flags |= rl.FlagMsaa4xHint
+	}
+	rl.SetConfigFlags(flags)
 	rl.InitWindow(int32(f.width), int32(f.height), "CannonSmash Modern — Original spirit. Modern court.")
 	if !rl.IsWindowReady() {
 		return fmt.Errorf("could not create an OpenGL window")
@@ -83,17 +119,29 @@ func Run() error {
 	rl.SetWindowMinSize(640, 400)
 	rl.SetExitKey(0)
 	rl.SetTargetFPS(int32(f.fps))
-	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute), quality: 1, showTrail: true, originalModel: true, setup: defaultMatchSetup(), last: time.Now(), flags: f, demo: *demo, autoExit: *exit, shotPath: *shot}
+	setup := defaultMatchSetup()
+	setup.points, setup.level = prefs.Points, prefs.Level
+	setup.nearStyle, setup.farStyle = prefs.NearStyle, prefs.FarStyle
+	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute && !prefs.Muted), quality: initialQuality, camera: prefs.Camera, showTrail: prefs.Trail, originalModel: prefs.OriginalModel, setup: setup, level: prefs.Level, last: time.Now(), flags: f, demo: *demo || f.benchmarkFrames > 0, autoExit: *exit, shotPath: *shot, settingsPath: settingsPath, settingsMessage: settingsWarning, muteOverride: f.mute, fullscreen: prefs.Fullscreen}
+	if *noSave || f.benchmarkFrames > 0 {
+		g.settingsPath = ""
+	}
 	defer g.scene.Close()
 	defer g.hud.Close()
 	defer g.sound.Close()
+	g.benchmark.msaa = rl.IsWindowState(rl.FlagMsaa4xHint)
 	g.newMatch()
-	if *demo {
+	if prefs.Fullscreen && f.benchmarkFrames == 0 && !rl.IsWindowState(rl.FlagBorderlessWindowedMode) {
+		rl.ToggleBorderlessWindowed()
+	}
+	if g.demo {
 		g.screen = playScreen
 	}
 	rl.SetMousePosition(f.width/2, f.height/2)
-	g.input.MouseX, g.input.MouseY = float64(f.width)/2, float64(f.height)/2
-	return g.loop()
+	g.input.MouseX, g.input.MouseY = 400, 300
+	err := g.loop()
+	g.savePreferences()
+	return err
 }
 
 func (g *Game) newMatch() {
@@ -114,7 +162,8 @@ func (g *Game) newMatch() {
 
 func (g *Game) loop() error {
 	for frame := 0; !rl.WindowShouldClose() && !g.quit; frame++ {
-		now := time.Now()
+		frameStart := time.Now()
+		now := frameStart
 		dt := now.Sub(g.last).Seconds()
 		g.last = now
 		if dt > .1 {
@@ -129,10 +178,22 @@ func (g *Game) loop() error {
 			g.updateHelp()
 		case setupScreen:
 			g.updateSetup()
+		case optionsScreen:
+			g.updateOptions()
 		case playScreen:
 			g.updatePlay(dt)
 		}
 		g.draw()
+		if g.flags.benchmarkFrames > 0 {
+			if frame >= 30 {
+				g.benchmark.frames = append(g.benchmark.frames, time.Since(frameStart).Seconds()*1000)
+			} else {
+				g.benchmark.startTick = g.match.Snapshot().Tick
+			}
+			if len(g.benchmark.frames) >= g.flags.benchmarkFrames && g.flags.benchmarkFrames > 0 {
+				return g.reportBenchmark()
+			}
+		}
 		if g.autoExit > 0 && frame >= g.autoExit-1 {
 			if g.shotPath != "" && !g.shotTaken {
 				rl.TakeScreenshot(g.shotPath)
@@ -144,12 +205,36 @@ func (g *Game) loop() error {
 	return nil
 }
 
+func (g *Game) reportBenchmark() error {
+	values := append([]float64(nil), g.benchmark.frames...)
+	sort.Float64s(values)
+	if len(values) == 0 {
+		return fmt.Errorf("benchmark captured no frames")
+	}
+	percentile := func(p float64) float64 {
+		index := int(math.Ceil(p*float64(len(values)))) - 1
+		return values[max(0, min(index, len(values)-1))]
+	}
+	mean := 0.0
+	for _, value := range values {
+		mean += value
+	}
+	mean /= float64(len(values))
+	ticks := g.match.Snapshot().Tick - g.benchmark.startTick
+	fmt.Printf("BENCHMARK quality=%s size=%dx%d msaa=%t renderer_frames=%d\n", qualityName(g.quality), rl.GetScreenWidth(), rl.GetScreenHeight(), g.benchmark.msaa, len(values))
+	fmt.Printf("FRAME_MS mean=%.3f p50=%.3f p95=%.3f p99=%.3f max=%.3f\n", mean, percentile(.50), percentile(.95), percentile(.99), values[len(values)-1])
+	fmt.Printf("SIM ticks=%d ticks_per_frame=%.3f points=%d serves=%d hits=%d original_models=%t\n", ticks, float64(ticks)/float64(len(values)), g.benchmark.points, g.benchmark.serves, g.benchmark.hits, g.originalModel)
+	return nil
+}
+
 func (g *Game) globalInput() {
 	if rl.IsKeyPressed(rl.KeyF11) {
 		rl.ToggleBorderlessWindowed()
+		g.fullscreen = !g.fullscreen
 	}
 	if rl.IsKeyPressed(rl.KeyM) {
 		g.sound.Toggle()
+		g.muteOverride = false
 	}
 	if rl.IsKeyPressed(rl.KeyF2) {
 		g.quality = (g.quality + 1) % 3
@@ -178,7 +263,7 @@ func (g *Game) menuItems() []render.MenuItem {
 		{Label: "PLAY VS COMPUTER", Detail: fmt.Sprintf("First to %d  /  %s opponent  /  S match setup", g.setup.points, styleName(g.setup.farStyle)), Key: "ENTER"},
 		{Label: "DIFFICULTY  /  " + levelName(g.level), Detail: "Original movement, planning and error parameters", Key: "D"},
 		{Label: "HOW TO PLAY", Detail: "Mouse movement  /  three swings  /  keyboard placement", Key: "H"},
-		{Label: "GRAPHICS  /  " + qualityName(g.quality), Detail: "Scalable detail without changing the simulation", Key: "G"},
+		{Label: "OPTIONS  /  " + qualityName(g.quality), Detail: "Graphics, sound, trail, camera and player models  /  O", Key: "O"},
 	}
 }
 
@@ -207,8 +292,9 @@ func (g *Game) updateMenu() {
 		g.screen = setupScreen
 		g.setupSelection = 0
 	}
-	if rl.IsKeyPressed(rl.KeyG) {
-		g.quality = (g.quality + 1) % 3
+	if rl.IsKeyPressed(rl.KeyO) || rl.IsKeyPressed(rl.KeyG) {
+		g.screen = optionsScreen
+		g.optionsSelection = 0
 	}
 	if rl.IsKeyPressed(rl.KeyH) {
 		g.screen = helpScreen
@@ -230,7 +316,8 @@ func (g *Game) activateMenu() {
 		g.screen = helpScreen
 		g.sound.Click()
 	case 3:
-		g.quality = (g.quality + 1) % 3
+		g.screen = optionsScreen
+		g.optionsSelection = 0
 		g.sound.Click()
 	}
 }
@@ -283,6 +370,7 @@ func (g *Game) updateSetup() {
 		}
 	}
 	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyS) {
+		g.savePreferences()
 		g.screen = menuScreen
 	}
 }
@@ -335,7 +423,20 @@ func (g *Game) updatePlay(dt float64) {
 		g.updateBodyOffsets()
 		g.accumulator -= sim.Tick
 		steps++
-		g.consumeEvents(g.match.Snapshot())
+		snapshot := g.match.Snapshot()
+		g.consumeEvents(snapshot)
+		if g.flags.benchmarkFrames > 0 {
+			for _, event := range snapshot.Events {
+				switch event.Kind {
+				case sim.EventPoint:
+					g.benchmark.points++
+				case sim.EventServe:
+					g.benchmark.serves++
+				case sim.EventHit:
+					g.benchmark.hits++
+				}
+			}
+		}
 		if !g.demo {
 			x, y := recenterMouse(g.input.MouseX, g.input.MouseY)
 			g.input.MouseX, g.input.MouseY = x, y
@@ -433,6 +534,8 @@ func (g *Game) draw() {
 		g.drawHelp()
 	case setupScreen:
 		g.drawSetup()
+	case optionsScreen:
+		g.drawOptions()
 	case playScreen:
 		hint := "Move with the mouse. Swing just before the ball reaches you."
 		if s.Ball.Status == 8 && s.Service > 0 {
@@ -479,7 +582,7 @@ func playerFrame(p sim.PlayerState) render.PlayerView {
 
 func (g *Game) drawMenu() {
 	items := g.menuItems()
-	g.hud.DrawMenu("CANNONSMASH", "MODERN DESKTOP EDITION  /  0.1", "The original 100 Hz game. A sharper court.", items, g.menuSelection, "↑ ↓  SELECT     ENTER  CONFIRM     S  MATCH SETUP     D  DIFFICULTY     G  GRAPHICS     Q  QUIT")
+	g.hud.DrawMenu("CANNONSMASH", "MODERN DESKTOP EDITION  /  0.1", "The original 100 Hz game. A sharper court.", items, g.menuSelection, "↑ ↓  SELECT     ENTER  CONFIRM     S  MATCH SETUP     O  OPTIONS     D  DIFFICULTY     Q  QUIT")
 }
 
 func (g *Game) drawSetup() {

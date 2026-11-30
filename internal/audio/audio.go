@@ -9,13 +9,14 @@ import (
 )
 
 type Bank struct {
-	enabled bool
+	enabled bool // device and sounds available; independent of mute preference
+	muted   bool
 	sounds  map[string]rl.Sound
 	volume  float32
 }
 
 func New(enabled bool) *Bank {
-	b := &Bank{enabled: enabled, sounds: make(map[string]rl.Sound), volume: .7}
+	b := &Bank{enabled: enabled, muted: !enabled, sounds: make(map[string]rl.Sound), volume: .7}
 	if !enabled {
 		return b
 	}
@@ -38,7 +39,7 @@ func New(enabled bool) *Bank {
 			b.sounds[name] = sound
 		}
 	}
-	rl.SetMasterVolume(b.volume)
+	rl.SetMasterVolume(b.masterVolume())
 	return b
 }
 
@@ -51,20 +52,30 @@ func (b *Bank) Close() {
 	}
 }
 
-func (b *Bank) Enabled() bool { return b.enabled }
+func (b *Bank) Enabled() bool { return b.enabled && !b.muted }
+func (b *Bank) Muted() bool   { return b.muted }
+
+func (b *Bank) masterVolume() float32 {
+	if b.muted {
+		return 0
+	}
+	return b.volume
+}
+
+func (b *Bank) SetMuted(muted bool) {
+	b.muted = muted
+	if b.enabled {
+		rl.SetMasterVolume(b.masterVolume())
+	}
+}
 
 func (b *Bank) Toggle() bool {
-	if b.volume > 0 {
-		b.volume = 0
-	} else {
-		b.volume = .7
-	}
-	rl.SetMasterVolume(b.volume)
-	return b.volume > 0
+	b.SetMuted(!b.muted)
+	return b.Enabled()
 }
 
 func (b *Bank) Play(name string, pan float64) {
-	if !b.enabled {
+	if !b.Enabled() {
 		return
 	}
 	s, ok := b.sounds[name]

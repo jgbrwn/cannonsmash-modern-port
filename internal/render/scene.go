@@ -154,6 +154,14 @@ func cube(p rl.Vector3, x, y, z float64, c color.RGBA) {
 func (s *Scene) drawArena(f Frame) {
 	cube(v(0, 0, -.16), 14, 18, .28, floor)
 	cube(v(0, 0, -.008), 4.9, 7.7, .025, courtRed)
+	if f.Quality == 0 {
+		// Low keeps a readable boundary and two walls, avoiding 60 tiny draw
+		// calls that are mostly invisible behind the table on older GPUs.
+		for _, x := range []float64{-5.6, 5.6} {
+			cube(v(x, 0, .65), .035, 15, 1.3, color.RGBA{13, 23, 28, 255})
+		}
+		return
+	}
 	// Court boundary and service-box-inspired geometry.
 	for _, x := range []float64{-2.25, 2.25} {
 		cube(v(x, 0, .009), .025, 7.25, .009, color.RGBA{130, 94, 82, 255})
@@ -220,14 +228,18 @@ func (s *Scene) drawTable(f Frame) {
 	}
 }
 
-func disc(center rl.Vector3, radius float32, c color.RGBA) {
+func disc(center rl.Vector3, radius float32, c color.RGBA, quality int) {
 	// Cylinder's raylib axis is Y (our vertical), ideal for soft blob shadows.
-	rl.DrawCylinder(center, radius, radius, .001, 28, c)
+	slices := int32(12)
+	if quality == 2 {
+		slices = 28
+	}
+	rl.DrawCylinder(center, radius, radius, .001, slices, c)
 }
 
 func (s *Scene) drawShadows(f Frame) {
 	for _, p := range f.Players {
-		disc(v(p.Position.X+.05, p.Position.Y+.07, .011), .29, color.RGBA{5, 10, 12, 100})
+		disc(v(p.Position.X+.05, p.Position.Y+.07, .011), .29, color.RGBA{5, 10, 12, 100}, f.Quality)
 	}
 	b := f.Ball
 	if b.Z > .02 {
@@ -237,7 +249,7 @@ func (s *Scene) drawShadows(f Frame) {
 			z = .766
 		}
 		r := .022 + math.Min(.07, math.Max(0, b.Z-z)*.025)
-		disc(v(b.X+.025, y+.03, z), float32(r), color.RGBA{3, 9, 12, 145})
+		disc(v(b.X+.025, y+.03, z), float32(r), color.RGBA{3, 9, 12, 145}, f.Quality)
 	}
 }
 
@@ -317,7 +329,7 @@ func (s *Scene) drawPlayer(p PlayerView, quality int) {
 }
 
 func (s *Scene) drawBall(f Frame) {
-	if f.ShowTrail && len(f.Trail) > 1 {
+	if f.ShowTrail && len(f.Trail) > 1 && f.Quality > 0 {
 		for i := 1; i < len(f.Trail); i++ {
 			a := f.Trail[i-1]
 			b := f.Trail[i]
@@ -327,15 +339,16 @@ func (s *Scene) drawBall(f Frame) {
 	}
 	rings, slices := sphereDetail(f.Quality, 10, 12)
 	rl.DrawSphereEx(v(f.Ball.X, f.Ball.Y, f.Ball.Z), .024, rings, slices, color.RGBA{255, 242, 197, 255})
-	if f.Impact > 0 {
+	if f.Impact > 0 && f.Quality == 2 {
 		rl.DrawSphereWires(v(f.Ball.X, f.Ball.Y, f.Ball.Z), float32(.04+f.Impact*.08), 6, 10, rl.Fade(Gold, float32(f.Impact)))
 	}
 	if f.ShowTarget {
 		t := f.Target
 		center := v(t.X, t.Y, .768)
-		for i := 0; i < 32; i++ {
-			a := float64(i) * math.Pi / 16
-			b := float64(i+1) * math.Pi / 16
+		_, segments := sphereDetail(f.Quality, 0, 16)
+		for i := int32(0); i < segments; i++ {
+			a := float64(i) * 2 * math.Pi / float64(segments)
+			b := float64(i+1) * 2 * math.Pi / float64(segments)
 			p := rl.Vector3Add(center, rl.NewVector3(float32(math.Cos(a)*.075), 0, float32(math.Sin(a)*.075)))
 			q := rl.Vector3Add(center, rl.NewVector3(float32(math.Cos(b)*.075), 0, float32(math.Sin(b)*.075)))
 			rl.DrawLine3D(p, q, Gold)
