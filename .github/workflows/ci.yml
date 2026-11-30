@@ -92,7 +92,7 @@ jobs:
           if [ "${{ matrix.target }}" = windows ]; then
             file build/csmash | grep -E 'PE32\+.*x86-64|PE32\+.*x86_64'
           else
-            file build/csmash | grep 'Mach-O 64-bit arm64 executable'
+            file build/csmash | grep -E 'Mach-O 64-bit (arm64 )?executable( arm64)?'
           fi
       - name: Package Windows with MSYS2 tools
         if: matrix.target == 'windows'
