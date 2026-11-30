@@ -21,26 +21,28 @@ const appConfigDir = "cannonsmash-modern"
 // Config contains the preferences shared by match setup and presentation.
 // Points is a match length, not an enum: only 5, 11 and 21 are valid.
 type Config struct {
-	Points        int       `json:"points"`
-	Level         sim.Level `json:"level"`
-	NearStyle     sim.Style `json:"near_style"`
-	FarStyle      sim.Style `json:"far_style"`
-	Quality       int       `json:"quality"`
-	Camera        int       `json:"camera"`
-	Muted         bool      `json:"muted"`
-	EnhancedAudio bool      `json:"enhanced_audio"`
-	MasterVolume  int       `json:"master_volume"`  // 0..100
-	EffectsVolume int       `json:"effects_volume"` // 0..100
-	VoiceVolume   int       `json:"voice_volume"`   // 0..100
-	MusicVolume   int       `json:"music_volume"`   // 0..100
-	Trail         bool      `json:"trail"`
-	OriginalModel bool      `json:"original_model"`
-	Fullscreen    bool      `json:"fullscreen"`
+	Ruleset       sim.Ruleset `json:"ruleset"`
+	Points        int         `json:"points"`
+	Level         sim.Level   `json:"level"`
+	NearStyle     sim.Style   `json:"near_style"`
+	FarStyle      sim.Style   `json:"far_style"`
+	Quality       int         `json:"quality"`
+	Camera        int         `json:"camera"`
+	Muted         bool        `json:"muted"`
+	EnhancedAudio bool        `json:"enhanced_audio"`
+	MasterVolume  int         `json:"master_volume"`  // 0..100
+	EffectsVolume int         `json:"effects_volume"` // 0..100
+	VoiceVolume   int         `json:"voice_volume"`   // 0..100
+	MusicVolume   int         `json:"music_volume"`   // 0..100
+	Trail         bool        `json:"trail"`
+	OriginalModel bool        `json:"original_model"`
+	Fullscreen    bool        `json:"fullscreen"`
 }
 
 // Default returns the preferences currently used by a new game.
 func Default() Config {
 	return Config{
+		Ruleset:       sim.RulesetClassic066,
 		Points:        11,
 		Level:         sim.LevelEasy,
 		NearStyle:     sim.StylePenAttack,
@@ -175,6 +177,9 @@ func decode(data []byte) (Config, error) {
 }
 
 func validate(cfg Config) error {
+	if cfg.Ruleset < sim.Ruleset07 || cfg.Ruleset > sim.RulesetClassic066 {
+		return fmt.Errorf("invalid ruleset %d (want 0..1)", cfg.Ruleset)
+	}
 	switch cfg.Points {
 	case 5, 11, 21:
 	default:

@@ -11,7 +11,9 @@ integrator. The principal sources are `Ball.cpp`, `Player.cpp`, `PenAttack.cpp`,
 ## Frontend API
 
 ```go
-m := sim.NewMatch(sim.DefaultConfig())
+cfg := sim.DefaultConfig()
+// cfg.Ruleset = sim.RulesetClassic066 // official 2003 Classic path
+m := sim.NewMatch(cfg)
 // Optional: cfg.NearStyle/cfg.FarStyle select StylePenAttack (default),
 // StylePenDrive or StyleShakeCut before calling NewMatch.
 for each original 10 ms tick {
@@ -36,7 +38,75 @@ The frontend should stop or replace the match when `GameOver` becomes true.
 
 `SolveRally` and `SolveServe` expose `TargetToV` and `TargetToVS` for tooling.
 Like C++, they always return `true`; invalid degenerate inputs can produce NaN
-or zero rather than a newly invented error result.
+or zero rather than a newly invented error result. Both accept an optional
+trailing `Ruleset`; omitted or `Ruleset07` preserves the original 0.7 calls,
+while `RulesetClassic066` uses the scalar-spin 0.6.6 solver.
+
+## 0.6.6 Classic ruleset (desktop default; compatibility work in progress)
+
+`Config.Ruleset` selects `Ruleset07` (zero-value library default) or
+`RulesetClassic066`. `Snapshot.Ruleset` reports the active choice. Existing
+zero-value library tests and the 0.7 replay fingerprint remain unchanged.
+The desktop selects Classic for new installations, then loads and preserves
+the user's explicit saved ruleset. To select Classic in library code:
+
+```go
+cfg := sim.DefaultConfig()
+cfg.Ruleset = sim.RulesetClassic066
+m := sim.NewMatch(cfg)
+```
+
+The Classic implementation is derived from the official archive at
+`/tmp/csmash-0.6.6-source/csmash-0.6.6`, principally `Ball.cpp`, `Player.cpp`,
+`PenAttack.cpp`, `PenDrive.cpp`, `ShakeCut.cpp`, `comPlayer.cpp`,
+`comPenAttack.cpp`, `comPenDrive.cpp`, `comShakeCut.cpp`, `PlayGame.cpp` and
+`SoloPlay.cpp`. It includes the old scalar-spin Euler ball integration and
+net/table/arena collision response; old rally and two-bounce serve solvers;
+20/30/50-tick swings; fixed 2.5 m/s toss and button-selected straight, knuckle
+or backspin serves; old per-style `CalcLevel`, `AddError` and `StatusBorder`;
+old ShakeCut after-swing/status costs; old status reset, recovery and erosion;
+and old CPU prediction, targeting, movement, serve threshold and power. The
+old rally solver deliberately ignores its `vMin` parameter and uses 0.1, as
+in the official source. During either player's toss, both players' active
+swings stall until the ball falls; this old global condition is preserved.
+Every
+ball clone, including automatic positioning, CPU prediction and `Visual`, uses
+the match's selected integrator. `BallState.Spin.Y` is the 0.6.6 scalar
+`m_spin`; `Spin.X` is zero.
+
+Classic intentionally ignores the 0.7-only `Config.SwitchButtons` and
+`Input.ServeType` controls. In 0.6.6 the left/middle/right button itself
+chooses serve spin 1/2/3. CPU Think runs after base movement, as in 0.6.6,
+rather than through the 0.7 controller layout.
+
+The following differences remain explicit host adaptations or incomplete
+presentation scope; this option is not claimed to be a bit-perfect or complete
+0.6.6 application port:
+
+* 0.6.6 camera eye/look-at tracking, H/J/K/L and related manual camera keys,
+  model animation, target/error marks, sound and smash replay are not part of
+  the headless gameplay state. `Visual` supplies only its documented body
+  reach projection (with Classic prediction/timing); persistent view decay is
+  still owned by the renderer. The frontend's pause/game-over event adaptation
+  remains the same as for 0.7.
+* The old Q-to-title/menu transition and outer win/menu flow are not ported;
+  the existing `GameOver`/`Winner` API is used. One match remains one game.
+* Multiplayer, training, practice, network serialization and their non-playing
+  control branches are outside this single-player package.
+* As for 0.7, the match-local deterministic LCG replaces platform libc
+  `rand()`, Go math replaces platform libm, and SDL history/window-grab state
+  is represented by held input plus rising edges. Thus Classic replay is
+  deterministic in Go, not a claim to match a particular 2003 executable's RNG
+  or a bit-identical cross-platform recording.
+* 0.6.6 `PlayerView` contains a source typo multiplying player X position,
+  rather than X velocity, in its X reach projection. Classic deliberately
+  preserves that presentation-only expression and the old fixed swing-end 30;
+  it never feeds back into gameplay. The 0.7 view continues to use velocity.
+
+The production Classic gameplay paths are source-derived and tested, but the
+mode remains labelled **work in progress** until broader end-to-end comparison
+against 0.6.6 and the presentation gaps above are resolved. There is no
+“Classic exact” or “complete 0.6.6” compatibility claim.
 
 ## Fidelity and scope
 

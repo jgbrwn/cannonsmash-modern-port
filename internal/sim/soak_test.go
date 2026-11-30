@@ -57,7 +57,24 @@ func (p *soakInputProgram) next(s Snapshot) Input {
 
 	// Select all four serve types over successive services. Each change needs
 	// a rising edge followed by a release. Swing power varies independently.
-	if s.Ball.Status == 8 && s.Service == 1 {
+	if s.Ball.Status == 8 && s.Service == 1 && s.Ruleset == RulesetClassic066 {
+		// 0.6.6 has no Space serve-type cycle. Each rising mouse-button edge
+		// selects serve spin directly and gives the same fixed 2.5 m/s toss.
+		if !p.swingHeld {
+			switch (total + p.match) % 3 {
+			case 0:
+				in.Swing1 = true
+				p.serveChanges = 0
+			case 1:
+				in.Swing2 = true
+				p.serveChanges = 1
+			default:
+				in.Swing3 = true
+				p.serveChanges = 2
+			}
+			p.serveEdges++
+		}
+	} else if s.Ball.Status == 8 && s.Service == 1 {
 		if p.serve != s.Score.Near+s.Score.Far || p.serveSide != s.Service || p.servePhase < -1 {
 			p.serve, p.serveSide, p.servePhase, p.serveEdges = total, s.Service, -1, 0
 		}
@@ -212,6 +229,15 @@ func soakCheckSnapshot(s Snapshot, cfg Config) error {
 	if s.Service != 1 && s.Service != -1 {
 		return fmt.Errorf("invalid service side %d", s.Service)
 	}
+	for _, p := range []PlayerState{s.Human, s.CPU} {
+		if s.Ruleset == RulesetClassic066 {
+			if p.SwingType < SwingNormal || p.SwingType > SwingBlock {
+				return fmt.Errorf("invalid Classic swing type %d", p.SwingType)
+			}
+		} else if p.SwingType < SwingNormal || p.SwingType > ServeMax {
+			return fmt.Errorf("invalid 0.7 swing type %d", p.SwingType)
+		}
+	}
 	if s.GameOver {
 		if s.Winner != 1 && s.Winner != -1 {
 			return fmt.Errorf("game over with invalid winner %d", s.Winner)
@@ -325,16 +351,25 @@ func runMatchSoak(t *testing.T, cfg Config, tickBudget, matchBudget int) soakRep
 				pointEvents++
 				report.points++
 			case EventServe:
-				if e.Speed < 0 || e.SwingType < ServeMin || e.SwingType > ServeMax || e.Incoming <= 0 {
+				if e.Speed < 0 || e.Incoming <= 0 {
 					t.Fatalf("cfg %+v match %d tick %d: incomplete serve presentation metadata: %+v", cfg, report.matches, report.ticks, e)
+				}
+				if cfg.Ruleset == Ruleset07 && (e.SwingType < ServeMin || e.SwingType > ServeMax) {
+					t.Fatalf("cfg %+v match %d tick %d: invalid 0.7 serve type: %+v", cfg, report.matches, report.ticks, e)
+				}
+				if cfg.Ruleset == RulesetClassic066 && (e.SwingType < SwingNormal || e.SwingType > SwingBlock) {
+					t.Fatalf("cfg %+v match %d tick %d: invalid Classic serve swing: %+v", cfg, report.matches, report.ticks, e)
 				}
 				report.serves++
 				if e.Side == 1 {
 					report.humanServes++
 					program.desiredServeKind = (program.desiredServeKind + 1) % 4
-					kind := s.Human.SwingType - ServeMin
+					kind := program.serveChanges
+					if cfg.Ruleset == Ruleset07 {
+						kind = s.Human.SwingType - ServeMin
+					}
 					if kind < 0 || kind >= len(report.humanServeKinds) {
-						t.Fatalf("cfg %+v match %d tick %d: human serve has invalid type %d", cfg, report.matches, report.ticks, s.Human.SwingType)
+						t.Fatalf("cfg %+v match %d tick %d: human serve has invalid scheduled type %d", cfg, report.matches, report.ticks, kind)
 					}
 					report.humanServeKinds[kind]++
 				}
@@ -510,13 +545,44 @@ func TestLongMatchSoak(t *testing.T) {
 	// Keep this at matrix scope, not per subtest: short five-point games may
 	// not contain every serve kind, but a schedule that silently stops using a
 	// kind everywhere would no longer provide the intended long-match coverage.
-	for kind, count := range total.humanServeKinds {
-		if count == 0 {
-			t.Errorf("human serve type %d was never completed; schedule coverage=%v", ServeMin+kind, total.humanServeKinds)
+	if DefaultConfig().Ruleset == Ruleset07 {
+		for kind, count := range total.humanServeKinds {
+			if count == 0 {
+				t.Errorf("human serve type %d was never completed; schedule coverage=%v", ServeMin+kind, total.humanServeKinds)
+			}
 		}
 	}
 	t.Logf("matrix totals: ticks=%d completed=%d unfinished=%d points=%d serves=%d humanServes=%d humanServeKinds=%v hits=%d humanHits=%d maxLive=%d maxHumanServe=%d maxCPUServe=%d maxNoPoint=%d",
 		total.ticks, total.completed, total.unfinished, total.points, total.serves, total.humanServes, total.humanServeKinds, total.hits, total.humanHits, total.maxLive, total.maxHumanServe, total.maxCPUServe, total.maxNoPoint)
+}
+
+func TestClassicLongMatchSoak(t *testing.T) {
+	var total soakReport
+	for near := StylePenAttack; near <= StyleShakeCut; near++ {
+		for far := StylePenAttack; far <= StyleShakeCut; far++ {
+			cfg := DefaultConfig()
+			cfg.Ruleset = RulesetClassic066
+			cfg.NearStyle, cfg.FarStyle = near, far
+			cfg.Seed = int64(0xC1A55 + int(near)*1000 + int(far)*100)
+			t.Run(fmt.Sprintf("near%d_far%d", near, far), func(t *testing.T) {
+				r := runMatchSoak(t, cfg, 30000, 1)
+				total.ticks += r.ticks
+				total.hits += r.hits
+				total.humanHits += r.humanHits
+				total.humanServes += r.humanServes
+				for i, n := range r.humanServeKinds[:3] {
+					total.humanServeKinds[i] += n
+				}
+				t.Logf("ticks=%d completed=%d unfinished=%d points=%d serves=%d humanServes=%d humanServeButtons=%v hits=%d humanHits=%d digest=%016x", r.ticks, r.completed, r.unfinished, r.points, r.serves, r.humanServes, r.humanServeKinds[:3], r.hits, r.humanHits, r.digest)
+			})
+		}
+	}
+	for button, count := range total.humanServeKinds[:3] {
+		if count == 0 {
+			t.Errorf("Classic serve button %d was never completed; coverage=%v", button+1, total.humanServeKinds[:3])
+		}
+	}
+	t.Logf("Classic matrix totals: ticks=%d humanServes=%d humanServeButtons=%v hits=%d humanHits=%d", total.ticks, total.humanServes, total.humanServeKinds[:3], total.hits, total.humanHits)
 }
 
 func TestLongMatchSoakDeterministicReplay(t *testing.T) {

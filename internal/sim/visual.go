@@ -17,10 +17,11 @@ type VisualState struct {
 }
 
 // Visual computes PlayerView::DrawPlayer's m_diff for the current tick.
-// It projects a cloned ball only. No RNG, scoring, players or live ball state
-// is changed. The original PlayerView's post-swing m_diff *= .95 belongs to
-// its per-view persistent state and is therefore intentionally handled by
-// the presentation layer rather than this read-only projection.
+// It projects a cloned ball using Match.Ruleset; Classic snapshots therefore
+// never borrow 0.7 ball prediction. No RNG, scoring, players or live ball state
+// is changed. Classic uses 0.6.6's fixed 0.3 racket offset and 20-tick impact
+// timing. The original PlayerView's post-swing m_diff *= .95 belongs to its
+// per-view persistent state and is therefore handled by the presentation layer.
 func (m *Match) Visual() VisualState {
 	return VisualState{Human: m.bodyOffset(m.human), CPU: m.bodyOffset(m.cpu)}
 }
@@ -28,6 +29,9 @@ func (m *Match) Visual() VisualState {
 // SwingEnd exposes the original timing boundary for the view's m_diff decay.
 // playerIndex 0 is the near/human player; 1 is the far/CPU player.
 func (m *Match) SwingEnd(playerIndex int) int {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		return 30
+	}
 	if playerIndex == 0 {
 		return m.human.table().swingEnd
 	}
@@ -35,6 +39,9 @@ func (m *Match) SwingEnd(playerIndex int) int {
 }
 
 func (m *Match) bodyOffset(p *player) (diff BodyOffset) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		return m.bodyOffsetClassic(p)
+	}
 	t := p.table()
 	if p.swing <= t.backswing || p.swing >= t.hitStart {
 		return
@@ -50,6 +57,32 @@ func (m *Match) bodyOffset(p *player) (diff BodyOffset) {
 		}
 		n := float64(t.hitStart - p.swing)
 		diff.X = tmp.x.X - (hitpointX + p.v.X*n*Tick)
+		diff.Y = (tmp.x.Y - (p.x.Y + p.v.Y*n*Tick)) * float64(p.side)
+		diff.Z = tmp.x.Z - .85
+	}
+	diff.X = math.Max(-.3, math.Min(.3, diff.X))
+	diff.Y = math.Max(-.3, math.Min(.3, diff.Y))
+	return
+}
+
+func (m *Match) bodyOffsetClassic(p *player) (diff BodyOffset) {
+	if p.swing <= 10 || p.swing >= 20 {
+		return
+	}
+	tmp := m.ball.clone()
+	for i := p.swing; i < 20; i++ {
+		m.predict(&tmp)
+	}
+	if (tmp.status == 3 && p.side == 1) || (tmp.status == 1 && p.side == -1) {
+		hitpointX := p.x.X - .3*float64(p.side)
+		if p.forehand {
+			hitpointX = p.x.X + .3*float64(p.side)
+		}
+		n := float64(20 - p.swing)
+		// Preserve official 0.6.6 PlayerView::DrawPlayer exactly: unlike its
+		// Player::AutoMove and 0.7 view, this expression uses player X here,
+		// not X velocity. It is a source typo kept only for Classic visuals.
+		diff.X = tmp.x.X - (hitpointX + p.x.X*n*Tick)
 		diff.Y = (tmp.x.Y - (p.x.Y + p.v.Y*n*Tick)) * float64(p.side)
 		diff.Z = tmp.x.Z - .85
 	}

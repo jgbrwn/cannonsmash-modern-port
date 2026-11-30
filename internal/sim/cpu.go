@@ -195,6 +195,10 @@ func (m *Match) setTargetX(p, opponent *player) {
 }
 
 func (c *cpuController) think(m *Match, p *player) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		c.thinkClassic(m, p)
+		return
+	}
 	switch c.style {
 	case StylePenDrive:
 		c.thinkPenDrive(m, p)
@@ -406,7 +410,11 @@ func (m *Match) opponent(p *player) *player {
 func (c *cpuController) tossAndServe(m *Match, p *player) bool {
 	if m.ball.status == 8 && m.service() == p.side && math.Abs(p.v.X) < .2 && math.Abs(p.v.Y) < .2 &&
 		math.Abs(p.x.X+float64(p.side)*.3-c.hitX.X) < .1 && math.Abs(p.x.Y-c.hitX.Y) < .1 && p.swing == 0 {
-		m.ball.toss(p.side, 2)
+		if m.cfg.Ruleset == RulesetClassic066 {
+			m.ball.tossClassic(p.side)
+		} else {
+			m.ball.toss(p.side, 2)
+		}
 		m.startServe(p, 3)
 		p.target.Y = TableLength / 6 * float64(p.side)
 		return true

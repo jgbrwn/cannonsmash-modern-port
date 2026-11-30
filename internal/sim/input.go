@@ -77,7 +77,7 @@ func (m *Match) humanInput(p *player, in Input) {
 	}
 	buttons := [3]bool{in.Swing1, in.Swing2, in.Swing3}
 	last := [3]bool{m.previous.Swing1, m.previous.Swing2, m.previous.Swing3}
-	if m.cfg.SwitchButtons {
+	if m.cfg.SwitchButtons && m.cfg.Ruleset != RulesetClassic066 {
 		buttons[0], buttons[2] = buttons[2], buttons[0]
 		last[0], last[2] = last[2], last[0]
 	}
@@ -85,10 +85,22 @@ func (m *Match) humanInput(p *player, in Input) {
 		if buttons[i] && !last[i] {
 			power := i + 1
 			if m.ball.status == 8 && m.service() == p.side {
-				m.ball.toss(p.side, float64(power))
-				m.startServe(p, power)
+				if m.cfg.Ruleset == RulesetClassic066 {
+					m.ball.tossClassic(p.side)
+				} else {
+					m.ball.toss(p.side, float64(power))
+				}
+				if m.cfg.Ruleset == RulesetClassic066 {
+					p.startSwingClassic(m, power)
+				} else {
+					m.startServe(p, power)
+				}
 			} else {
-				p.addStatus((p.swing-10)*10, true, m.cfg.Level)
+				if m.cfg.Ruleset == RulesetClassic066 {
+					p.addStatusClassic((p.swing-10)*10, true, m.cfg.Level)
+				} else {
+					p.addStatus((p.swing-10)*10, true, m.cfg.Level)
+				}
 				m.doSwing(p, power)
 			}
 			break

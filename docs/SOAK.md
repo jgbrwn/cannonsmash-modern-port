@@ -7,7 +7,7 @@ inject balls, repair rallies, or add production debug hooks.
 Run the soak and its per-configuration reports with:
 
 ```sh
-go test -count=1 -run 'TestLongMatchSoak|TestIdleMatchSoak' -v ./internal/sim
+go test -count=1 -run 'TestLongMatchSoak|TestClassicLongMatchSoak|TestIdleMatchSoak' -v ./internal/sim
 ```
 
 Run all simulation tests, including deterministic replay checks, with:
@@ -50,6 +50,18 @@ style at all three point counts and compares their digests and totals.
 `TestIdleMatchSoakIsDiagnostic` checks invariants for 3,000 idle ticks per style
 and point count, but only logs completion state: waiting forever for the first
 human serve is valid original behavior, not a broken match.
+
+## Classic all-style coverage
+
+`TestClassicLongMatchSoak` runs all nine near/far style pairings through the
+official 0.6.6 path. It uses the old three-button serve model rather than the
+0.7 Space cycle and applies the same finite-state, legal-status, scoring,
+progress and event checks. The current run drove **129,640 ticks**, **1,124
+hits** including **544 human returns**, and **66 human serves**. Completed
+serves covered all three button-selected spins (23/23/20). Eight configurations
+completed their requested game; ShakeCut versus ShakeCut remained in active
+play at its 30,000-tick budget (eight points, 285 hits) without an invariant or
+progress failure. This is reported explicitly rather than counted as completed.
 
 ## Results with the current deterministic input driver
 

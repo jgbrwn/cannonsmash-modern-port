@@ -16,6 +16,7 @@ import (
 
 func TestDefaultMatchesCurrentGameDefaults(t *testing.T) {
 	want := Config{
+		Ruleset:       sim.RulesetClassic066,
 		Points:        11,
 		Level:         sim.LevelEasy,
 		NearStyle:     sim.StylePenAttack,
@@ -77,6 +78,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "settings.json")
 	want := Config{
 		Points:        21,
+		Ruleset:       sim.RulesetClassic066,
 		Level:         sim.LevelTsuborish,
 		NearStyle:     sim.StyleShakeCut,
 		FarStyle:      sim.StylePenDrive,
@@ -114,8 +116,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if raw["version"] != float64(SchemaVersion) {
 		t.Errorf("saved version = %v, want %d", raw["version"], SchemaVersion)
 	}
-	if len(raw) != 16 {
-		t.Errorf("saved JSON has %d fields, want 16: %s", len(raw), data)
+	if len(raw) != 17 {
+		t.Errorf("saved JSON has %d fields, want 17: %s", len(raw), data)
 	}
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
@@ -340,6 +342,7 @@ func TestValidateAcceptsAllEnumEndpoints(t *testing.T) {
 			for style := sim.StylePenAttack; style <= sim.StyleShakeCut; style++ {
 				for value := 0; value <= 2; value++ {
 					cfg := Default()
+					cfg.Ruleset = sim.Ruleset(value % 2)
 					cfg.Points = points
 					cfg.Level = level
 					cfg.NearStyle = style
@@ -360,6 +363,8 @@ func TestSaveValidationErrors(t *testing.T) {
 		name   string
 		change func(*Config)
 	}{
+		{"ruleset low", func(c *Config) { c.Ruleset = -1 }},
+		{"ruleset high", func(c *Config) { c.Ruleset = 2 }},
 		{"points", func(c *Config) { c.Points = 7 }},
 		{"level low", func(c *Config) { c.Level = -1 }},
 		{"level high", func(c *Config) { c.Level = 4 }},

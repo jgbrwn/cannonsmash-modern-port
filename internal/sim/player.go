@@ -82,6 +82,7 @@ var styleParameterSets = map[Style]styleParams{
 type player struct {
 	side                   int
 	style                  Style
+	classic                bool
 	params                 styleParams
 	x, v                   Vec3
 	status, statusMax      int
@@ -100,7 +101,11 @@ func newPlayer(side int, styles ...Style) *player {
 	if len(styles) != 0 {
 		style = styles[0]
 	}
-	p := &player{side: side, style: style, params: styleParameterSets[style],
+	return newPlayerRuleset(side, style, Ruleset07)
+}
+
+func newPlayerRuleset(side int, style Style, ruleset Ruleset) *player {
+	p := &player{side: side, style: style, classic: ruleset == RulesetClassic066, params: styleParameterSets[style],
 		x: Vec3{Y: -TableLength/2 - .2, Z: 1.4}, target: Vec2{Y: TableLength / 16 * 5},
 		status: 200, statusMax: 200, swingType: SwingNormal, swingError: SwingPerfect, stamina: 80}
 	if side < 0 {
@@ -154,6 +159,10 @@ func (p *player) resetStatus() { p.statusMax, p.status = 200, 200 }
 // all three current C++ implementations.
 func (p *player) swingDecision(b *ball, spin int) {
 	p.spin.X = 0
+	if p.classic && p.style == StylePenDrive {
+		p.classicPenDriveSwingType(b)
+		return
+	}
 	switch p.style {
 	case StylePenDrive:
 		p.penDriveSwingType(b)
@@ -285,6 +294,10 @@ func (p *player) calcLevel(b *ball) (diff, level, maxVy float64) {
 
 // doSwing is Player::Swing (spin 1/2 means backhand, 3 means forehand).
 func (m *Match) doSwing(p *player, spin int) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		m.doSwingClassic(p, spin)
+		return
+	}
 	if m.ball.status == 6 || m.ball.status == 7 {
 		return
 	}
@@ -305,6 +318,10 @@ func (m *Match) doSwing(p *player, spin int) {
 }
 
 func (m *Match) startSwing(p *player, spin int) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		p.startSwingClassic(m, spin)
+		return
+	}
 	if p.swing > p.table().backswing {
 		return
 	}
@@ -320,6 +337,10 @@ func (m *Match) startSwing(p *player, spin int) {
 }
 
 func (m *Match) startServe(p *player, spin int) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		p.startSwingClassic(m, spin)
+		return
+	}
 	if p.swing > p.table().backswing {
 		return
 	}
@@ -431,6 +452,10 @@ func (m *Match) autoMove(p *player) {
 
 // movePlayer is Player::Move in SoloPlay mode, excluding camera and view work.
 func (m *Match) movePlayer(p *player, in *Input) {
+	if m.cfg.Ruleset == RulesetClassic066 {
+		m.movePlayerClassic(p, in)
+		return
+	}
 	prevV := p.v
 	if p.swing > 0 {
 		if p.swing > p.table().swingEnd && p.afterSwing > 0 {

@@ -75,7 +75,20 @@ func validStyle(style Style) bool {
 	return style >= StylePenAttack && style <= StyleShakeCut
 }
 
+// Ruleset selects the original simulation revision. Its zero value remains
+// the existing 0.7 simulation so zero-value Config values and existing replays
+// are unchanged. Desktop new-game defaults are handled by settings/matchSetup.
+// RulesetClassic066 is the desktop default; see README.md for host adaptations
+// and audit notes.
+type Ruleset int
+
+const (
+	Ruleset07 Ruleset = iota
+	RulesetClassic066
+)
+
 type Config struct {
+	Ruleset       Ruleset
 	Points        int // Original GAME_5PTS, GAME_11PTS or GAME_21PTS.
 	Level         Level
 	Seed          int64 // Seed for the match-local, deterministic RAND replacement.
@@ -86,8 +99,11 @@ type Config struct {
 	FarStyle      Style // Computer player class; zero/default is original PenAttack.
 }
 
+// DefaultConfig retains the original library/test baseline. The desktop app
+// selects Classic for new installations and persists an explicit ruleset;
+// changing that app default never rewrites a user's saved choice.
 func DefaultConfig() Config {
-	return Config{Points: 11, Level: LevelEasy, Seed: 1, WindowWidth: 800, WindowHeight: 600}
+	return Config{Ruleset: Ruleset07, Points: 11, Level: LevelEasy, Seed: 1, WindowWidth: 800, WindowHeight: 600}
 }
 
 // Input is a held input state. Match detects rising edges for all buttons.
@@ -157,6 +173,7 @@ type Event struct {
 
 type Snapshot struct {
 	Tick     uint64
+	Ruleset  Ruleset
 	Ball     BallState
 	Human    PlayerState
 	CPU      PlayerState

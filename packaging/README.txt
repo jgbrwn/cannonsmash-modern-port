@@ -1,24 +1,29 @@
 CannonSmash Modern
 ==================
 
-A lightweight, source-faithful desktop port of CannonSmash (0.7.0),
-written in Go with raylib-go. Single-player against the original-style
-computer opponent; enhanced graphics and audio; no launcher or asset install.
+A lightweight, source-faithful desktop port of CannonSmash, written in Go
+with raylib-go. The default is the official 0.6.6 Classic solo-match rules;
+the pinned 0.7.0 source snapshot is selectable in Match Setup. Single-player
+against original computer styles; enhanced graphics/audio; no asset install.
 
 START
   Windows:  double-click csmash.exe
   macOS:    double-click CannonSmash Modern.app
   Linux:    run ./csmash from a terminal
 
-Use O at the main menu for graphics, audio and player-model options.
-Use S for match length, difficulty and player styles. H explains controls.
+Use O for graphics, audio, camera, player models and fullscreen (also F11).
+Use S for Classic/0.7 rules, match length, difficulty and player styles.
+H explains controls. The first-person camera is the new-install default.
+The cursor hides only during focused play and returns in menus/pause.
 
 Mouse moves your player. Left / middle / right mouse buttons swing (and toss
 on serve). Click again to strike the tossed ball. Keyboard grid selects shot
 placement. Escape pauses; Q returns to the menu or quits from the menu.
 
-The original 0.7.0 input model is retained. Three buttons do not represent
-three direct rally power levels: accepted normal swings have fixed m_pow=8.
+Classic uses its three button-selected serve spins and fixed 2.5 m/s toss;
+there is no Space serve cycle. The 0.7 snapshot has four Space-cycled serves
+and button-dependent toss. In both, three buttons are not direct rally power
+levels: accepted normal swings have fixed m_pow=8.
 See docs/MOUSE-INVESTIGATION.md in the source repository for the historical
 hold-charge and drag-spin evidence.
 
@@ -34,7 +39,9 @@ REQUIREMENTS
 
 DEVELOPMENT PREVIEW
   This is an early single-player build, not a finished all-features remake.
-  Training/replays and LAN/internet multiplayer remain future work.
+  Classic is a compatibility preview, not an exact complete 0.6.6 application:
+  see CLASSIC-066.md for scope and verification gaps. Training/replays and
+  LAN/internet multiplayer remain future work.
   Native binaries are CI-built; runtime feedback on your OS/hardware is wanted.
 
 SOURCE / LICENSE

@@ -30,6 +30,7 @@ type HUDState struct {
 	Camera              int
 	Hint                string
 	Debug               bool
+	Classic             bool
 }
 
 func NewHUD() *HUD {
@@ -98,7 +99,7 @@ func (h *HUD) Draw(s HUDState) {
 		h.text("YOU  "+s.NearStyle, 30*scale, 78*scale, 10*scale, Muted, false)
 		h.text("CPU  "+s.FarStyle, 30*scale, 95*scale, 10*scale, Muted, false)
 	}
-	if s.BallStatus == 8 && s.Service > 0 {
+	if s.BallStatus == 8 && s.Service > 0 && !s.Classic {
 		label := "NORMAL SERVE"
 		switch s.ServeType {
 		case 65537:
@@ -126,7 +127,11 @@ func (h *HUD) Draw(s HUDState) {
 		h.center(s.Hint, height-63*scale, 15*scale, Paper, false)
 	}
 	h.text("LMB / MMB / RMB  SWING & SERVE", w-303*scale, height-67*scale, 10*scale, Muted, false)
-	h.text("SPACE  SERVE TYPE     ESC  PAUSE", w-303*scale, height-46*scale, 10*scale, Muted, false)
+	footer := "SPACE  SERVE TYPE     ESC  PAUSE"
+	if s.Classic {
+		footer = "3 BUTTON SERVE SPINS  ESC  PAUSE"
+	}
+	h.text(footer, w-303*scale, height-46*scale, 10*scale, Muted, false)
 	if s.Debug {
 		panel(w-235*scale, 83*scale, 211*scale, 94*scale)
 		h.text("SIMULATION / 100 HZ", w-219*scale, 96*scale, 10*scale, Mint, true)

@@ -120,7 +120,7 @@ func Run() error {
 	rl.SetExitKey(0)
 	rl.SetTargetFPS(int32(f.fps))
 	setup := defaultMatchSetup()
-	setup.points, setup.level = prefs.Points, prefs.Level
+	setup.ruleset, setup.points, setup.level = prefs.Ruleset, prefs.Points, prefs.Level
 	setup.nearStyle, setup.farStyle = prefs.NearStyle, prefs.FarStyle
 	sound := audio.NewWithOptions(audioOptions(prefs))
 	sound.SetMuted(f.mute || prefs.Muted)
@@ -149,7 +149,7 @@ func Run() error {
 
 func (g *Game) newMatch() {
 	cfg := sim.DefaultConfig()
-	cfg.Level, cfg.Points, cfg.Seed = g.setup.level, g.setup.points, 42
+	cfg.Ruleset, cfg.Level, cfg.Points, cfg.Seed = g.setup.ruleset, g.setup.level, g.setup.points, 42
 	cfg.NearStyle, cfg.FarStyle = g.setup.nearStyle, g.setup.farStyle
 	g.level = g.setup.level
 	// Keep the original 800x600 input space on every display. Scaling window
@@ -356,6 +356,7 @@ func (g *Game) activateMenu() {
 
 func (g *Game) setupItems() []render.MenuItem {
 	return []render.MenuItem{
+		{Label: "RULESET  /  " + rulesetName(g.setup.ruleset), Detail: "Classic is the default compatibility preview; select the 0.7.0 snapshot here", Key: "← →"},
 		{Label: "MATCH LENGTH  /  " + fmt.Sprintf("%d POINTS", g.setup.points), Detail: "Original service rotation and game-end rules", Key: "← →"},
 		{Label: "DIFFICULTY  /  " + levelName(g.setup.level), Detail: "Easy, Normal, Hard or original Tsuborish", Key: "← →"},
 		{Label: "YOUR STYLE  /  " + styleName(g.setup.nearStyle), Detail: "Original swing, spin and positioning mechanics", Key: "← →"},
@@ -585,7 +586,7 @@ func (g *Game) draw() {
 		if g.demo {
 			hint = "LIVE SIMULATION DEMO  /  press Q for the main menu"
 		}
-		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Points: g.setup.points, NearStyle: styleName(s.Human.Style), FarStyle: styleName(s.CPU.Style), Service: s.Service, Level: levelName(g.level), ServeType: s.Human.SwingType, Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug})
+		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Points: g.setup.points, NearStyle: styleName(s.Human.Style), FarStyle: styleName(s.CPU.Style), Service: s.Service, Level: levelName(g.level), ServeType: s.Human.SwingType, Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug, Classic: s.Ruleset == sim.RulesetClassic066})
 	}
 	rl.EndDrawing()
 }
@@ -622,7 +623,11 @@ func (g *Game) drawSetup() {
 }
 
 func (g *Game) drawHelp() {
-	items := []render.MenuItem{{Label: "MOVE  /  MOUSE", Detail: "Position your player. Assisted backswing remains original.", Key: "01"}, {Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Backhand / varied / forehand. Click to toss and again to serve.", Key: "02"}, {Label: "AIM  /  KEYBOARD GRID", Detail: "Rows set depth: 1–0 deep, Q–P long, A–; medium, Z–/ short.", Key: "03"}, {Label: "SERVE TYPE  /  SPACE", Detail: "Cycle normal, backspin and two sidespin serves before tossing.", Key: "04"}, {Label: "VIEW & TOOLS", Detail: "C camera  ·  F2 quality  ·  T trail  ·  F1 simulation  ·  F3 capture", Key: "05"}, {Label: "ABOUT / GPL-2.0-OR-LATER", Detail: "Original CannonSmash © Kanna Yoshihiro & contributors. Unofficial 2026 Go port.", Key: "06"}, {Label: "SOURCE & WARRANTY", Detail: "github.com/jgbrwn/cannonsmash-modern-port  ·  No warranty; see LICENSE & NOTICE.", Key: "07"}}
+	serveItem := render.MenuItem{Label: "SERVE TYPE  /  SPACE", Detail: "0.7 snapshot: cycle normal, backspin and two sidespin serves before tossing.", Key: "04"}
+	if g.setup.ruleset == sim.RulesetClassic066 {
+		serveItem = render.MenuItem{Label: "SERVE SPIN  /  THREE BUTTONS", Detail: "0.6.6 Classic: choose a button to toss with its serve spin; no Space cycle.", Key: "04"}
+	}
+	items := []render.MenuItem{{Label: "MOVE  /  MOUSE", Detail: "Position your player. Assisted backswing remains original.", Key: "01"}, {Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Backhand / varied / forehand. Click to toss and again to serve.", Key: "02"}, {Label: "AIM  /  KEYBOARD GRID", Detail: "Rows set depth: 1–0 deep, Q–P long, A–; medium, Z–/ short.", Key: "03"}, serveItem, {Label: "VIEW & TOOLS", Detail: "C camera  ·  F2 quality  ·  T trail  ·  F1 simulation  ·  F3 capture", Key: "05"}, {Label: "ABOUT / GPL-2.0-OR-LATER", Detail: "Original CannonSmash © Kanna Yoshihiro & contributors. Unofficial 2026 Go port.", Key: "06"}, {Label: "SOURCE & WARRANTY", Detail: "github.com/jgbrwn/cannonsmash-modern-port  ·  No warranty; see LICENSE & NOTICE.", Key: "07"}}
 	g.hud.DrawMenu("HOW TO PLAY", "ORIGINAL CONTROLS, CLEARLY EXPLAINED", "Timing matters. Placement wins. Form affects shot accuracy.", items, -1, "ENTER / ESC  BACK     F11  FULLSCREEN     M  SOUND     GPL-2.0+ · SOURCE LINKED ABOVE")
 }
 

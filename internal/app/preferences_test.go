@@ -132,3 +132,31 @@ func TestFullscreenOptionAppearsAndPersistsWithoutOverridingOtherSettings(t *tes
 		t.Fatalf("fullscreen or neighboring settings not persisted: %+v %v", stored, err)
 	}
 }
+
+func TestClassicIsDefaultButSavedRulesetIsSticky(t *testing.T) {
+	if got := settings.Default().Ruleset; got != sim.RulesetClassic066 {
+		t.Fatalf("new settings ruleset=%v, want Classic", got)
+	}
+	if got := defaultMatchSetup().ruleset; got != sim.RulesetClassic066 {
+		t.Fatalf("new match ruleset=%v, want Classic", got)
+	}
+	path := filepath.Join(t.TempDir(), "settings.json")
+	prefs := settings.Default()
+	prefs.Ruleset = sim.Ruleset07
+	if err := settings.Save(path, prefs); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, warning := loadPreferences(path, false)
+	if warning != "" || loaded.Ruleset != sim.Ruleset07 {
+		t.Fatalf("saved 0.7 choice was overwritten: %+v %q", loaded, warning)
+	}
+	// Simulate constructing the next app's setup from those loaded settings.
+	setup := defaultMatchSetup()
+	setup.ruleset = loaded.Ruleset
+	g := &Game{settingsPath: path, sound: audio.New(false), setup: setup}
+	g.savePreferences()
+	roundTrip, err := settings.Load(path)
+	if err != nil || roundTrip.Ruleset != sim.Ruleset07 {
+		t.Fatalf("restart changed explicit 0.7 selection: %+v %v", roundTrip, err)
+	}
+}

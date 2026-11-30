@@ -39,6 +39,10 @@ not repeatedly lose sight of its original goals.
       binary also passed an isolated OpenGL launch test.
 - [ ] Test the actual Windows/macOS archives interactively, record OS/GPU/audio
       results and fix native integration defects.
+- [x] Hide the cursor only during focused play; restore it in menus/pause.
+      Add persistent fullscreen and first-person default; native CI is green.
+- [x] Make **0.6.6 Classic compatibility preview** the sticky desktop default with separate
+      ball/serve/return/status/CPU paths, source audit and all-style soak.
 - [ ] Keep screenshots, README, release notes and fidelity docs synchronized
       with each user-visible change.
 
@@ -47,7 +51,11 @@ not repeatedly lose sight of its original goals.
 - [ ] Record real human mouse sessions, especially serves, positioning assist,
       swing timing and small/high-DPI window mappings.
 - [ ] Add original-C++ differential traces for complete rallies and class/AI
-      decisions, not just isolated equations and animation matrices.
+      decisions, not just isolated equations and animation matrices. This is
+      required before calling either ruleset exact; Classic is a preview.
+- [ ] Expand Classic from solo-match compatibility to old camera/look-at,
+      training, smash replay and outer selection flow, with explicit scope
+      while those remain unported.
 - [ ] Extend long-run and interactive testing across every style and difficulty;
       check stuck states, scoring transitions and animation contact windows.
 - [ ] Investigate any genuine released/forked implementation of the advertised

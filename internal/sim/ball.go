@@ -376,16 +376,33 @@ func (b *ball) targetToVS(target Vec2, level float64, spin Vec2) Vec3 {
 	return tmpV
 }
 
-// SolveRally exposes the original Ball::TargetToV calculation for tooling and
-// deterministic tests. Its bool is true for parity with the original API; the
-// original reports success even for degenerate inputs, which can yield NaNs.
-func SolveRally(from BallState, target Vec2, level float64, spin Vec2, vMin, vMax float64) (Vec3, bool) {
+// SolveRally exposes Ball::TargetToV for tooling and deterministic tests.
+// Ruleset07 retains the original API and selects the 0.7 vector-spin solver;
+// RulesetClassic066 selects the 0.6.6 scalar-spin solver (spin.Y is m_spin and
+// spin.X is ignored). Its bool is true for parity with C++; invalid degenerate
+// inputs can still produce NaNs or zero.
+func SolveRally(from BallState, target Vec2, level float64, spin Vec2, vMin, vMax float64, rulesets ...Ruleset) (Vec3, bool) {
+	ruleset := Ruleset07
+	if len(rulesets) != 0 {
+		ruleset = rulesets[0]
+	}
 	b := ball{x: from.X, v: from.V, spin: from.Spin, status: from.Status}
+	if ruleset == RulesetClassic066 {
+		return b.classicTargetToV(target, level, spin.Y, vMin, vMax), true
+	}
 	return b.targetToV(target, level, spin, vMin, vMax), true
 }
 
-// SolveServe exposes Ball::TargetToVS. See SolveRally's success-value caveat.
-func SolveServe(from BallState, target Vec2, level float64, spin Vec2) (Vec3, bool) {
+// SolveServe exposes Ball::TargetToVS. The optional ruleset has the same
+// zero/default 0.7 and explicit Classic scalar-spin meaning as SolveRally.
+func SolveServe(from BallState, target Vec2, level float64, spin Vec2, rulesets ...Ruleset) (Vec3, bool) {
+	ruleset := Ruleset07
+	if len(rulesets) != 0 {
+		ruleset = rulesets[0]
+	}
 	b := ball{x: from.X, v: from.V, spin: from.Spin, status: from.Status}
+	if ruleset == RulesetClassic066 {
+		return b.classicTargetToVS(target, level, spin.Y), true
+	}
 	return b.targetToVS(target, level, spin), true
 }

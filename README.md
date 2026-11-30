@@ -3,10 +3,11 @@
 **A faithful, lightweight desktop revival of the classic open-source 3D table-tennis game.**
 
 CannonSmash Modern preserves the timing, physics, assisted mouse controls,
-player styles and computer opponents of **CannonSmash 0.7.0**, while replacing
-the obsolete windowing/UI stack with a small **Go + raylib-go** application.
+player styles and computer opponents of the pinned **CannonSmash 0.7.0** source,
+while replacing the obsolete windowing/UI stack with a small **Go + raylib-go** application.
+**0.6.6 Classic is the default compatibility preview**; the pinned 0.7.0 rules are selectable in Match Setup and the last choice is remembered.
 The simulation and presentation are separate: better graphics and sound do
-not quietly change how the original game plays.
+not quietly change how the game plays.
 
 > **Early single-player preview.** Play against the computer with original
 > player styles, match lengths and difficulty levels. Training/replays,
@@ -61,6 +62,12 @@ make the original desktop experience pleasant to run and build today:
 - Style-specific computer planning, prediction and movement across four
   difficulty parameter sets, including Tsuborish.
 - Original service rotation, scoring and game endings for **5/11/21 points**.
+- Default **0.6.6 Classic (compatibility preview):** separate scalar-spin Euler
+  flight/collisions, old return/serve solvers, old status/error rules and all
+  three old CPU styles. The 0.7.0 snapshot remains available and regression-protected; see
+  [the full Classic audit](docs/CLASSIC-066.md) for scope and remaining proof.
+- Cursor hidden only during focused play, restored in menus/pause; borderless
+  fullscreen from Options or `F11`; first-person camera for new installations.
 - Original 20-part DAT player meshes, eight 50-frame animation clips,
   source-derived leg IK and visual-only predicted body reach.
 - Modern court/HUD, scalable quality, trail/target indicators, three cameras,
@@ -68,6 +75,8 @@ make the original desktop experience pleasant to run and build today:
 - **Enhanced or Original audio:** distinct impacts, table/net sounds,
   non-overlapping score calls, room/music buses and independent volume levels.
 - Atomic, validated per-user settings and safe recovery from bad config files.
+
+![Default Classic ruleset and match setup](docs/screenshots/match-setup.png)
 
 ## Controls
 
@@ -79,7 +88,7 @@ make the original desktop experience pleasant to run and build today:
 | Right mouse | Forehand-style swing; high toss when serving |
 | Click again while serving | Strike the tossed ball |
 | `1`–`0`, `Q`–`P`, `A`–`;`, `Z`–`/` | Original shot-placement grid |
-| Space | Cycle normal, backspin and sidespin serve before tossing |
+| Space | Cycle serve types in the 0.7 snapshot; Classic uses its three button-selected serve spins instead |
 | `S` / `O` / `H` (menu) | Match setup / Options / How to play |
 | `Esc` / `P` | Pause/resume |
 | `Q` | Leave match; quit from main menu |
@@ -157,8 +166,9 @@ Useful launch options:
 
 ## Audio, graphics and settings
 
-Options (`O`) saves quality, sound, audio mode/volumes, camera, trail and
-player models. Settings live in the OS per-user config directory under
+Options (`O`) saves quality, sound, audio mode/volumes, camera, trail, player
+models and fullscreen. Match Setup (`S`) saves ruleset, length, difficulty and
+both player styles. Settings live in the OS per-user config directory under
 `cannonsmash-modern/settings.json`; malformed files do not prevent play.
 
 **LOW** disables MSAA on next launch and simplifies arena/effects. BALANCED
@@ -184,7 +194,8 @@ go vet ./...
 
 The test suite includes deterministic replays, original animation/transform
 regressions, settings corruption checks, mixer/queue tests and an 81-game
-soak covering all style pairings and match lengths. On headless Linux, a real
+0.7 soak covering all style pairings and match lengths. A separate all-style
+Classic soak drives 129,640 ticks, 1,124 hits and all three old serve buttons. On headless Linux, a real
 OpenGL smoke test can run under Xvfb:
 
 ```sh
@@ -198,9 +209,12 @@ xvfb-run -a -s '-screen 0 1280x800x24' env LIBGL_ALWAYS_SOFTWARE=1 \
 
 The behavioral authority is
 [`nan/cannonsmash` at `31262b4`](https://github.com/nan/cannonsmash/tree/31262b4ae8d0ee9b6e08418250385a4f2850f69a),
-whose source identifies itself as **0.7.0**. Earlier releases were inspected
-only for the input-history investigation; their mechanics were not mixed into
-the default port. The TypeScript remake is not the physics authority.
+whose `ttinc.h` identifies **0.7.0** (its `configure.in` still has stale 0.6.6
+metadata). The Classic implementation is isolated from the 0.7 snapshot; selecting and
+saving either ruleset preserves that choice on restart. The TypeScript remake is not the physics authority.
+Classic is a solo-match compatibility preview, not an exact complete 0.6.6
+application: training, smash replay and outer selection flow remain separate
+roadmap work, and native C++ differential traces are still needed.
 
 Known scope and next work are tracked in the [public roadmap](ROADMAP.md):
 
@@ -211,7 +225,8 @@ Known scope and next work are tracked in the [public roadmap](ROADMAP.md):
 - LAN/internet multiplayer later, behind the existing simulation/input boundary.
 
 Read [original physics](docs/ORIGINAL-PHYSICS.md),
-[original assets](docs/ORIGINAL-ASSETS.md) and
+[original assets](docs/ORIGINAL-ASSETS.md),
+[Classic audit](docs/CLASSIC-066.md) and
 [provenance](docs/PROVENANCE.md) for exact implementation notes and limitations.
 Screenshots are real captures of the current desktop app, not mockups.
 

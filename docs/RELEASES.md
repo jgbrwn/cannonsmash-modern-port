@@ -28,6 +28,16 @@ untrusted download. Intel macOS and Windows ARM64 builds are not currently
 published. Linux requires a desktop OpenGL driver and the host window-system
 libraries; LOW quality is available in Options.
 
+## Next preview
+
+`v0.1.0-preview.2` adds the default **0.6.6 Classic compatibility preview**
+(old solo-match physics, serves, returns, status and three CPU styles), the
+selectable/sticky pinned 0.7.0 snapshot, hidden in-play cursor, fullscreen
+option, first-person default and refreshed docs/screenshots. Classic is not
+claimed to be an exact complete 0.6.6 application; see `CLASSIC-066.md` in the
+package. This section must be updated with artifact-verification results after
+the tagged CI run; do not imply publication before it succeeds.
+
 ## Published preview
 
 [v0.1.0-preview.1](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.1)
@@ -54,8 +64,8 @@ cross-compiled executable is not equivalent to producing a native build.
 To cut a preview release after updating release notes and version metadata:
 
 ```sh
-git tag -a v0.1.0-preview.1 -m 'CannonSmash Modern v0.1.0 preview 1'
-git push origin main v0.1.0-preview.1
+git tag -a v0.1.0-preview.2 -m 'CannonSmash Modern v0.1.0 preview 2'
+git push origin main v0.1.0-preview.2
 ```
 
 Watch **Actions → CI**. When all jobs pass, the prerelease has separate

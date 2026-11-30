@@ -30,7 +30,7 @@ cp "$ROOT/packaging/README.txt" "$PACKAGE/START-HERE.txt"
 cp "$ROOT"/licenses/* "$PACKAGE/licenses/"
 cp "$ROOT/assets/fonts/LICENSE-DejaVu.txt" "$PACKAGE/licenses/DejaVu-source-provenance.txt"
 mkdir -p "$PACKAGE/docs"
-cp "$ROOT"/docs/{ARCHITECTURE,AUDIO,MOUSE-INVESTIGATION,PROVENANCE}.md "$PACKAGE/docs/"
+cp "$ROOT"/docs/{ARCHITECTURE,AUDIO,CLASSIC-066,MOUSE-INVESTIGATION,PROVENANCE}.md "$PACKAGE/docs/"
 find "$PACKAGE" -type f -exec chmod 0644 {} +
 if [ "$OS" = macos ]; then
   APP="$PACKAGE/CannonSmash Modern.app"

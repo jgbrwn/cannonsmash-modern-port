@@ -39,7 +39,7 @@ func audioOptions(p settings.Config) audio.Options {
 func (g *Game) preferences() settings.Config {
 	opts := g.sound.Options()
 	return settings.Config{
-		Points: g.setup.points, Level: g.setup.level,
+		Ruleset: g.setup.ruleset, Points: g.setup.points, Level: g.setup.level,
 		NearStyle: g.setup.nearStyle, FarStyle: g.setup.farStyle,
 		Quality: g.quality, Camera: g.camera, Muted: g.sound.Muted() && !g.muteOverride,
 		Trail: g.showTrail, OriginalModel: g.originalModel,

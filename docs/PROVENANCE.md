@@ -4,7 +4,13 @@
 
 - Repository: <https://github.com/nan/cannonsmash>
 - Revision audited: `31262b4ae8d0ee9b6e08418250385a4f2850f69a`
-- Version in `csmash/ttinc.h`: 0.7.0
+- Version in `csmash/ttinc.h`: 0.7.0. The same revision's `configure.in`
+  still says 0.6.6; that is stale packaging metadata, not the physics label.
+- Separate official 0.6.6 archive: `csmash-0.6.6.tar.gz`, SHA-256
+  `1be0b27dac46ba891b955bf8f122151baea6ee05b3c29616a09423250cfd9d3d`.
+  Its `ttinc.h` and `configure.in` both identify 0.6.6. It is the source for
+  the separate Classic compatibility-preview path, not mixed into the 0.7
+  simulation path.
 - Original author: Kanna Yoshihiro and contributors listed in `csmash/CREDITS`
 - Source notices: GPL-2.0-or-later; `csmash/COPYING` is copied to this project's `LICENSE`.
 
