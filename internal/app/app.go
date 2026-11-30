@@ -594,8 +594,8 @@ func (g *Game) drawSetup() {
 }
 
 func (g *Game) drawHelp() {
-	items := []render.MenuItem{{Label: "MOVE  /  MOUSE", Detail: "Position your player. Assisted backswing remains original.", Key: "01"}, {Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Backhand / varied / forehand. Click to toss and again to serve.", Key: "02"}, {Label: "AIM  /  KEYBOARD GRID", Detail: "Rows set depth: 1–0 deep, Q–P long, A–; medium, Z–/ short.", Key: "03"}, {Label: "SERVE TYPE  /  SPACE", Detail: "Cycle normal, backspin and two sidespin serves before tossing.", Key: "04"}, {Label: "VIEW & TOOLS", Detail: "C camera  ·  F2 quality  ·  T trail  ·  F1 simulation  ·  F3 capture", Key: "05"}}
-	g.hud.DrawMenu("HOW TO PLAY", "ORIGINAL CONTROLS, CLEARLY EXPLAINED", "Timing matters. Placement wins. Form affects shot accuracy.", items, -1, "ENTER / ESC  BACK     F11  FULLSCREEN     M  SOUND     ORIGINAL GPL-2.0+ GAME & ASSETS")
+	items := []render.MenuItem{{Label: "MOVE  /  MOUSE", Detail: "Position your player. Assisted backswing remains original.", Key: "01"}, {Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Backhand / varied / forehand. Click to toss and again to serve.", Key: "02"}, {Label: "AIM  /  KEYBOARD GRID", Detail: "Rows set depth: 1–0 deep, Q–P long, A–; medium, Z–/ short.", Key: "03"}, {Label: "SERVE TYPE  /  SPACE", Detail: "Cycle normal, backspin and two sidespin serves before tossing.", Key: "04"}, {Label: "VIEW & TOOLS", Detail: "C camera  ·  F2 quality  ·  T trail  ·  F1 simulation  ·  F3 capture", Key: "05"}, {Label: "ABOUT / GPL-2.0-OR-LATER", Detail: "Original CannonSmash © Kanna Yoshihiro & contributors. Unofficial 2026 Go port.", Key: "06"}, {Label: "SOURCE & WARRANTY", Detail: "github.com/jgbrwn/cannonsmash-modern-port  ·  No warranty; see LICENSE & NOTICE.", Key: "07"}}
+	g.hud.DrawMenu("HOW TO PLAY", "ORIGINAL CONTROLS, CLEARLY EXPLAINED", "Timing matters. Placement wins. Form affects shot accuracy.", items, -1, "ENTER / ESC  BACK     F11  FULLSCREEN     M  SOUND     GPL-2.0+ · SOURCE LINKED ABOVE")
 }
 
 func levelName(l sim.Level) string { return [...]string{"EASY", "NORMAL", "HARD", "TSUBORISH"}[l] }

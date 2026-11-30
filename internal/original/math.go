@@ -1,4 +1,8 @@
 // Package original loads and renders the normal 20-part CannonSmash player.
+//
+// CannonSmash Modern — Go port/modification, 2026-11-30.
+// Original CannonSmash: Kanna Yoshihiro and contributors.
+// GPL-2.0-or-later; see LICENSE, NOTICE and source citations below.
 // Geometry, animation and poses use the original right-handed, metre-scale
 // Z-up coordinate system. Only the GPU boundary converts to raylib Y-up.
 package original

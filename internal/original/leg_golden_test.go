@@ -1,3 +1,7 @@
+// CannonSmash Modern — Go port/modification, 2026-11-30.
+// Original CannonSmash: Kanna Yoshihiro and contributors.
+// GPL-2.0-or-later; see LICENSE, NOTICE and source citations in this package.
+
 package original
 
 import (

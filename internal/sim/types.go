@@ -1,4 +1,8 @@
 // Package sim implements the original CannonSmash single-player simulation.
+//
+// CannonSmash Modern — Go port/modification, 2026-11-30.
+// Original CannonSmash: Kanna Yoshihiro and contributors.
+// GPL-2.0-or-later; see LICENSE, NOTICE and source citations below.
 // Rendering, sound, networking and smash replay deliberately do not belong here.
 package sim
 
