@@ -41,6 +41,14 @@ passed an isolated Xvfb/OpenGL launch test. Native Windows and macOS CI
 passed full tests, native-format checks and archive byte-comparison; physical
 Windows/macOS graphics, mouse and audio playtesting remains outstanding.
 
+## Release history
+
+- `v0.1.0-preview.2`: default 0.6.6 Classic compatibility preview, selectable
+  0.7 snapshot, sticky ruleset, desktop UX and current docs/screenshots.
+- `v0.1.0-preview.1`: first public native Windows/macOS/Linux preview; its
+  archives and checksums were also downloaded and verified, with an isolated
+  Linux OpenGL launch test.
+
 ## Workflow
 
 CI builds each OS on its native GitHub-hosted runner. This is deliberate:
