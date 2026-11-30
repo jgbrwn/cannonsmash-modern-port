@@ -17,13 +17,12 @@ not quietly change how the original game plays.
 
 ## Play
 
-CI is configured to publish native preview packages on
-[GitHub Releases](https://github.com/jgbrwn/cannonsmash-modern-port/releases).
-The first preview is being validated through the native build matrix:
+**[Download v0.1.0-preview.1](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.1)**
 
-- **Windows 10/11 x64:** unzip and run `csmash.exe`.
-- **macOS 13+ Apple Silicon:** unzip and open `CannonSmash Modern.app`.
-- **Linux x64:** extract and run `./csmash`.
+- [Windows 10/11 x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-windows-amd64.zip) — unzip and run `csmash.exe`.
+- [macOS 13+ Apple Silicon](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-macos-arm64.zip) — unzip and open `CannonSmash Modern.app`.
+- [Linux x64](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/cannonsmash-modern-v0.1.0-preview.1-linux-amd64.tar.gz) — extract and run `./csmash`.
+- [SHA-256 checksums](https://github.com/jgbrwn/cannonsmash-modern-port/releases/download/v0.1.0-preview.1/SHA256SUMS) for the native packages and exact tagged source.
 
 Each published package includes all game assets, startup instructions, licenses
 and notices. You do **not** need Go, the original game or an asset download.

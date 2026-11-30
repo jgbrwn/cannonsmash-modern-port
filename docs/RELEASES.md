@@ -28,6 +28,16 @@ untrusted download. Intel macOS and Windows ARM64 builds are not currently
 published. Linux requires a desktop OpenGL driver and the host window-system
 libraries; LOW quality is available in Options.
 
+## Published preview
+
+[v0.1.0-preview.1](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.1)
+is the first public native preview. Its Windows x64, macOS arm64, Linux x64
+and exact-source archives were downloaded from GitHub Releases and checked
+against the published combined SHA-256 file. The extracted Linux binary
+passed an isolated Xvfb/OpenGL launch test. Native Windows and macOS CI
+passed full tests, native-format checks and archive byte-comparison; physical
+Windows/macOS graphics, mouse and audio playtesting remains outstanding.
+
 ## Workflow
 
 CI builds each OS on its native GitHub-hosted runner. This is deliberate:
