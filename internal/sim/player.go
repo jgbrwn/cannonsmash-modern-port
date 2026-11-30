@@ -368,8 +368,9 @@ func (m *Match) hitBall(p *player) {
 			level = .90 - diff*2
 		}
 		v := m.ball.targetToVS(p.target, level, p.spin)
+		incoming, shotSpin := m.ball.v.Len(), m.ball.spin
 		m.ball.hit(v, p.spin)
-		m.event(Event{Kind: EventServe, Side: p.side})
+		m.event(Event{Kind: EventServe, Side: p.side, SwingType: p.swingType, Speed: m.ball.v.Len(), Incoming: incoming, Spin: shotSpin})
 	} else if p.canHit(&m.ball) && math.Abs(p.x.X-m.ball.x.X) < .6 &&
 		((p.forehand && (p.x.X-m.ball.x.X)*float64(p.side) < 0) ||
 			(!p.forehand && (p.x.X-m.ball.x.X)*float64(p.side) > 0)) &&
@@ -391,7 +392,7 @@ func (m *Match) hitBall(p *player) {
 			p.afterSwing *= 3
 		}
 		m.ball.hit(v, p.spin)
-		m.event(Event{Kind: EventHit, Side: p.side})
+		m.event(Event{Kind: EventHit, Side: p.side, SwingType: p.swingType, Speed: m.ball.v.Len(), Incoming: oldV.Len(), Spin: p.spin})
 	} else {
 		p.swingError = SwingMiss
 	}

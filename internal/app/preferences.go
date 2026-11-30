@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/jgbrwn/cannonsmash-modern-port/internal/audio"
 	"github.com/jgbrwn/cannonsmash-modern-port/internal/settings"
 )
 
@@ -30,13 +31,22 @@ func loadPreferences(path string, disabled bool) (settings.Config, string, strin
 	return loaded, path, ""
 }
 
+func audioOptions(p settings.Config) audio.Options {
+	return audio.Options{Enhanced: p.EnhancedAudio, Master: p.MasterVolume,
+		Effects: p.EffectsVolume, Voice: p.VoiceVolume, Music: p.MusicVolume}
+}
+
 func (g *Game) preferences() settings.Config {
+	opts := g.sound.Options()
 	return settings.Config{
 		Points: g.setup.points, Level: g.setup.level,
 		NearStyle: g.setup.nearStyle, FarStyle: g.setup.farStyle,
 		Quality: g.quality, Camera: g.camera, Muted: g.sound.Muted() && !g.muteOverride,
 		Trail: g.showTrail, OriginalModel: g.originalModel,
-		Fullscreen: g.fullscreen,
+		Fullscreen:    g.fullscreen,
+		EnhancedAudio: opts.Enhanced, MasterVolume: opts.Master,
+		EffectsVolume: opts.Effects, VoiceVolume: opts.Voice,
+		MusicVolume: opts.Music,
 	}
 }
 

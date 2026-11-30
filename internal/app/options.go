@@ -26,28 +26,62 @@ func modelName(original bool) string {
 }
 
 func (g *Game) optionsItems() []render.MenuItem {
+	opts := g.sound.Options()
+	mode := "ORIGINAL"
+	if opts.Enhanced {
+		mode = "ENHANCED"
+	}
 	return []render.MenuItem{
 		{Label: "QUALITY  /  " + qualityName(g.quality), Detail: "LOW disables MSAA next launch; gameplay stays identical", Key: "← →"},
-		{Label: "SOUND  /  " + onOff(!g.sound.Muted()), Detail: "Original effects and score calls; M also works in a match", Key: "← →"},
+		{Label: "SOUND  /  " + onOff(!g.sound.Muted()), Detail: "M also works in a match; mute is independent of audio availability", Key: "← →"},
+		{Label: "AUDIO MODE  /  " + mode, Detail: "Enhanced impacts, room and music / original sample playback", Key: "← →"},
+		{Label: fmt.Sprintf("MASTER VOLUME  /  %d%%", opts.Master), Detail: "Overall listening level; saved per user", Key: "← →"},
+		{Label: fmt.Sprintf("EFFECTS VOLUME  /  %d%%", opts.Effects), Detail: "Racket, table, net and menu feedback", Key: "← →"},
+		{Label: fmt.Sprintf("VOICE VOLUME  /  %d%%", opts.Voice), Detail: "Sequential score calls never overlap each other", Key: "← →"},
+		{Label: fmt.Sprintf("MUSIC & ROOM  /  %d%%", opts.Music), Detail: "Original procedural music and subtle indoor ambience", Key: "← →"},
 		{Label: "BALL TRAIL  /  " + onOff(g.showTrail), Detail: "Presentation only; T also works in a match", Key: "← →"},
 		{Label: "CAMERA  /  " + cameraName(g.camera), Detail: "Used for the next match; C cycles views in play", Key: "← →"},
 		{Label: "PLAYERS  /  " + modelName(g.originalModel), Detail: "Original DAT animation or lightweight procedural models", Key: "← →"},
 	}
 }
 
-func (g *Game) changeOption(row int) {
+func (g *Game) changeOption(row int) { g.adjustOption(row, 1) }
+
+func (g *Game) adjustOption(row, direction int) {
+	opts := g.sound.Options()
+	if direction < 0 {
+		direction = -1
+	} else {
+		direction = 1
+	}
 	switch row {
 	case 0:
-		g.quality = (g.quality + 1) % 3
+		g.quality = (g.quality + direction + 3) % 3
 	case 1:
 		g.sound.Toggle()
 	case 2:
-		g.showTrail = !g.showTrail
+		opts.Enhanced = !opts.Enhanced
 	case 3:
-		g.camera = (g.camera + 1) % 3
+		opts.Master = wrapVolume(opts.Master, direction)
 	case 4:
+		opts.Effects = wrapVolume(opts.Effects, direction)
+	case 5:
+		opts.Voice = wrapVolume(opts.Voice, direction)
+	case 6:
+		opts.Music = wrapVolume(opts.Music, direction)
+	case 7:
+		g.showTrail = !g.showTrail
+	case 8:
+		g.camera = (g.camera + direction + 3) % 3
+	case 9:
 		g.originalModel = !g.originalModel
 	}
+	g.sound.Configure(opts)
+	g.savePreferences()
+}
+
+func wrapVolume(value, direction int) int {
+	return (value + direction*10 + 110) % 110
 }
 
 func (g *Game) updateOptions() {
@@ -64,7 +98,11 @@ func (g *Game) updateOptions() {
 		g.optionsSelection = (g.optionsSelection + len(items) - 1) % len(items)
 		g.sound.Click()
 	}
-	if rl.IsKeyPressed(rl.KeyLeft) || rl.IsKeyPressed(rl.KeyRight) || rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeySpace) {
+	if rl.IsKeyPressed(rl.KeyLeft) {
+		g.adjustOption(g.optionsSelection, -1)
+		g.sound.Click()
+	}
+	if rl.IsKeyPressed(rl.KeyRight) || rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeySpace) {
 		g.changeOption(g.optionsSelection)
 		g.sound.Click()
 	}

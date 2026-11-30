@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -65,6 +66,15 @@ func TestCPUReturnsControllablePostBounceBall(t *testing.T) {
 		for _, e := range m.Snapshot().Events {
 			if e.Kind == EventHit && e.Side == -1 {
 				returned = true
+				if math.Abs(e.Speed-m.ball.v.Len()) > 1e-12 {
+					t.Fatalf("hit speed differs from completed ball: event=%+v ball=%+v", e, m.ball)
+				}
+				if e.Spin != m.ball.spin {
+					t.Fatalf("hit spin differs from completed ball: event=%+v ball=%+v", e, m.ball.spin)
+				}
+				if e.SwingType != m.cpu.swingType || e.Incoming <= 0 {
+					t.Fatalf("hit metadata is not populated: %+v", e)
+				}
 				if m.ball.status != 2 {
 					t.Fatalf("CPU hit did not produce status 2: %d", m.ball.status)
 				}

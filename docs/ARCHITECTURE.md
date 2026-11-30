@@ -2,7 +2,7 @@
 
 ## Non-negotiable boundary
 
-`internal/sim` owns authoritative gameplay and imports no renderer, audio, windowing or networking package. Its `Match.Step` advances one original 100 Hz tick. `Snapshot` is a value copy; transient simulation events replace the original direct view/sound calls. Speculative ball copies used by player/AI forecasts cannot score or emit frontend effects.
+`internal/sim` owns authoritative gameplay and imports no renderer, audio, windowing or networking package. Its `Match.Step` advances one original 100 Hz tick. `Snapshot` is a value copy; transient simulation events replace the original direct view/sound calls. Hit/serve events may carry read-only shot metadata for presentation; it is recorded after the shot and is never consumed by gameplay. Speculative ball copies used by player/AI forecasts cannot score or emit frontend effects.
 
 The host samples held controls, accumulates wall time, invokes fixed steps and renders independently. The simulation keeps original Z-up metres and float64 arithmetic with original C float casts. `internal/render` alone maps `(x,y,z)` to raylib `(x,z,-y)`.
 
@@ -49,3 +49,7 @@ Low quality must not change simulation. Prefer fewer draw calls, small static me
 ## Verification policy
 
 A claim of “faithful” needs a source citation and a regression test. “Cross-platform” needs a native build and smoke test on that OS. “Original graphics” needs original assets and transforms, not just similar colors. Keep intentional host adaptations in the fidelity ledger.
+
+## Audio boundary
+
+`internal/audio` owns device initialization, independent volume buses, effect aliases and the score queue. It receives completed events but cannot call into `internal/sim`. Original and Enhanced modes differ only in sample/routing/music presentation. See [AUDIO.md](AUDIO.md).

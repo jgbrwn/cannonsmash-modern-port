@@ -28,6 +28,11 @@ type Config struct {
 	Quality       int       `json:"quality"`
 	Camera        int       `json:"camera"`
 	Muted         bool      `json:"muted"`
+	EnhancedAudio bool      `json:"enhanced_audio"`
+	MasterVolume  int       `json:"master_volume"`  // 0..100
+	EffectsVolume int       `json:"effects_volume"` // 0..100
+	VoiceVolume   int       `json:"voice_volume"`   // 0..100
+	MusicVolume   int       `json:"music_volume"`   // 0..100
 	Trail         bool      `json:"trail"`
 	OriginalModel bool      `json:"original_model"`
 	Fullscreen    bool      `json:"fullscreen"`
@@ -43,6 +48,11 @@ func Default() Config {
 		Quality:       1,
 		Camera:        0,
 		Muted:         false,
+		EnhancedAudio: true,
+		MasterVolume:  70,
+		EffectsVolume: 85,
+		VoiceVolume:   90,
+		MusicVolume:   30,
 		Trail:         true,
 		OriginalModel: true,
 		Fullscreen:    false,
@@ -184,6 +194,11 @@ func validate(cfg Config) error {
 	}
 	if cfg.Camera < 0 || cfg.Camera > 2 {
 		return fmt.Errorf("invalid camera %d (want 0..2)", cfg.Camera)
+	}
+	for name, value := range map[string]int{"master_volume": cfg.MasterVolume, "effects_volume": cfg.EffectsVolume, "voice_volume": cfg.VoiceVolume, "music_volume": cfg.MusicVolume} {
+		if value < 0 || value > 100 {
+			return fmt.Errorf("invalid %s %d (want 0..100)", name, value)
+		}
 	}
 	return nil
 }

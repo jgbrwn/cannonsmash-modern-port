@@ -122,7 +122,9 @@ func Run() error {
 	setup := defaultMatchSetup()
 	setup.points, setup.level = prefs.Points, prefs.Level
 	setup.nearStyle, setup.farStyle = prefs.NearStyle, prefs.FarStyle
-	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute && !prefs.Muted), quality: initialQuality, camera: prefs.Camera, showTrail: prefs.Trail, originalModel: prefs.OriginalModel, setup: setup, level: prefs.Level, last: time.Now(), flags: f, demo: *demo || f.benchmarkFrames > 0, autoExit: *exit, shotPath: *shot, settingsPath: settingsPath, settingsMessage: settingsWarning, muteOverride: f.mute, fullscreen: prefs.Fullscreen}
+	sound := audio.NewWithOptions(audioOptions(prefs))
+	sound.SetMuted(f.mute || prefs.Muted)
+	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: sound, quality: initialQuality, camera: prefs.Camera, showTrail: prefs.Trail, originalModel: prefs.OriginalModel, setup: setup, level: prefs.Level, last: time.Now(), flags: f, demo: *demo || f.benchmarkFrames > 0, autoExit: *exit, shotPath: *shot, settingsPath: settingsPath, settingsMessage: settingsWarning, muteOverride: f.mute, fullscreen: prefs.Fullscreen}
 	if *noSave || f.benchmarkFrames > 0 {
 		g.settingsPath = ""
 	}
@@ -158,6 +160,7 @@ func (g *Game) newMatch() {
 	g.accumulator = 0
 	g.paused = false
 	g.message = ""
+	g.sound.ResetScore()
 }
 
 func (g *Game) loop() error {
@@ -171,6 +174,7 @@ func (g *Game) loop() error {
 		} // do not spiral after a dragged window or breakpoint
 		g.elapsed += dt
 		g.globalInput()
+		g.sound.Update()
 		switch g.screen {
 		case menuScreen:
 			g.updateMenu()
@@ -478,13 +482,13 @@ func (g *Game) updateBodyOffsets() {
 func (g *Game) consumeEvents(s sim.Snapshot) {
 	for _, e := range s.Events {
 		switch e.Kind {
-		case sim.EventHit:
-			g.sound.Racket(s.Ball.X.X)
+		case sim.EventHit, sim.EventServe:
+			g.sound.Racket(audio.Hit{SwingType: e.SwingType, Speed: e.Speed, Incoming: e.Incoming, Side: e.Side}, s.Ball.X.X)
 			g.impact = 1
 		case sim.EventBounce:
 			g.sound.Table(s.Ball.X.X)
 		case sim.EventNet:
-			g.sound.Table(s.Ball.X.X)
+			g.sound.Net(s.Ball.X.X)
 		case sim.EventPoint:
 			g.sound.Score(s.Score.Near, s.Score.Far)
 			if s.GameOver {

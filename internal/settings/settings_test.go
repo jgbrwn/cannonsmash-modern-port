@@ -23,6 +23,11 @@ func TestDefaultMatchesCurrentGameDefaults(t *testing.T) {
 		Quality:       1,
 		Camera:        0,
 		Muted:         false,
+		EnhancedAudio: true,
+		MasterVolume:  70,
+		EffectsVolume: 85,
+		VoiceVolume:   90,
+		MusicVolume:   30,
 		Trail:         true,
 		OriginalModel: true,
 		Fullscreen:    false,
@@ -78,6 +83,11 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		Quality:       2,
 		Camera:        2,
 		Muted:         true,
+		EnhancedAudio: true,
+		MasterVolume:  65,
+		EffectsVolume: 80,
+		VoiceVolume:   95,
+		MusicVolume:   25,
 		Trail:         false,
 		OriginalModel: false,
 		Fullscreen:    true,
@@ -104,8 +114,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if raw["version"] != float64(SchemaVersion) {
 		t.Errorf("saved version = %v, want %d", raw["version"], SchemaVersion)
 	}
-	if len(raw) != 11 {
-		t.Errorf("saved JSON has %d fields, want 11: %s", len(raw), data)
+	if len(raw) != 16 {
+		t.Errorf("saved JSON has %d fields, want 16: %s", len(raw), data)
 	}
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
@@ -213,6 +223,16 @@ func TestLoadRejectsInvalidValuesWithoutPartialAcceptance(t *testing.T) {
 		{"quality too high", "quality", "3"},
 		{"camera negative", "camera", "-1"},
 		{"camera too high", "camera", "3"},
+		{"master volume negative", "master_volume", "-1"},
+		{"master volume high", "master_volume", "101"},
+		{"effects volume negative", "effects_volume", "-1"},
+		{"effects volume high", "effects_volume", "101"},
+		{"voice volume negative", "voice_volume", "-1"},
+		{"voice volume high", "voice_volume", "101"},
+		{"music volume negative", "music_volume", "-1"},
+		{"music volume high", "music_volume", "101"},
+		{"audio mode wrong type", "enhanced_audio", `"true"`},
+		{"volume wrong type", "master_volume", `"70"`},
 		{"points wrong type", "points", `"11"`},
 		{"level fractional", "level", "1.5"},
 		{"muted wrong type", "muted", `"false"`},
@@ -351,6 +371,14 @@ func TestSaveValidationErrors(t *testing.T) {
 		{"quality high", func(c *Config) { c.Quality = 3 }},
 		{"camera low", func(c *Config) { c.Camera = -1 }},
 		{"camera high", func(c *Config) { c.Camera = 3 }},
+		{"master low", func(c *Config) { c.MasterVolume = -1 }},
+		{"master high", func(c *Config) { c.MasterVolume = 101 }},
+		{"effects low", func(c *Config) { c.EffectsVolume = -1 }},
+		{"effects high", func(c *Config) { c.EffectsVolume = 101 }},
+		{"voice low", func(c *Config) { c.VoiceVolume = -1 }},
+		{"voice high", func(c *Config) { c.VoiceVolume = 101 }},
+		{"music low", func(c *Config) { c.MusicVolume = -1 }},
+		{"music high", func(c *Config) { c.MusicVolume = 101 }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

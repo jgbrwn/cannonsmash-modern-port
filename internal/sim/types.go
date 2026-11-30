@@ -142,6 +142,13 @@ type Event struct {
 	Kind   EventKind
 	Side   int // Hitter/server or point winner, when applicable.
 	Status int // Ball status which caused a point.
+
+	// Hit presentation metadata is recorded after the original shot calculation.
+	// It is informational only; no gameplay calculation reads these fields.
+	SwingType int
+	Speed     float64 // outgoing ball speed, m/s
+	Incoming  float64 // incoming speed before contact, m/s
+	Spin      Vec2
 }
 
 type Snapshot struct {

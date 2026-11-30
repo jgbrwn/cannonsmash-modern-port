@@ -3,7 +3,7 @@ package audio
 import "testing"
 
 func TestMasterVolumeKeepsMuteSeparateFromDevice(t *testing.T) {
-	b := &Bank{volume: .7, enabled: true}
+	b := &Bank{opts: DefaultOptions(), enabled: true}
 	if b.masterVolume() != .7 || !b.Enabled() {
 		t.Fatal("default enabled audio is not audible")
 	}

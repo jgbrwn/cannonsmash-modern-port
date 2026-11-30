@@ -1,72 +1,242 @@
-// Package audio owns the original CannonSmash WAV assets and non-blocking cues.
+// Package audio owns original CannonSmash sounds, enhanced procedural effects,
+// independent volume buses and sequential score announcements.
 package audio
 
 import (
-	"fmt"
+	"math"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
-	"github.com/jgbrwn/cannonsmash-modern-port/assets"
 )
 
-type Bank struct {
-	enabled bool // device and sounds available; independent of mute preference
-	muted   bool
-	sounds  map[string]rl.Sound
-	volume  float32
+// Options controls presentation only. Volumes are linear UI percentages.
+type Options struct {
+	Enhanced                      bool
+	Master, Effects, Voice, Music int
 }
 
-func New(enabled bool) *Bank {
-	b := &Bank{enabled: enabled, muted: !enabled, sounds: make(map[string]rl.Sound), volume: .7}
+func DefaultOptions() Options {
+	return Options{Enhanced: true, Master: 70, Effects: 85, Voice: 90, Music: 30}
+}
+
+// Hit describes the already-computed simulation event. It never changes play.
+type Hit struct {
+	SwingType int
+	Speed     float64
+	Incoming  float64
+	Side      int
+}
+
+type effectVoice struct {
+	base  rl.Sound
+	alias rl.Sound
+}
+
+type Bank struct {
+	device          device
+	enabled         bool // OS device and sounds available; independent of mute
+	muted           bool
+	opts            Options
+	sounds          map[string]rl.Sound
+	modern          map[string]rl.Sound
+	aliases         map[string][]effectVoice
+	cursor          map[string]int
+	voice           map[string]rl.Sound
+	queue           VoiceQueue
+	music           rl.Music
+	room            rl.Music
+	musicOK         bool
+	roomOK          bool
+	musicBacking    *musicBacking
+	roomBacking     *musicBacking
+	ambiencePlaying bool
+	closed          bool
+}
+
+var originalNames = []string{"racket", "table", "click", "loveall", "all", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twentyone", "thirty"}
+var enhancedNames = []string{"racket_soft", "racket_drive", "racket_smash", "table", "net", "click"}
+
+// New preserves the lightweight constructor used by tests and no-device tools.
+func New(enabled bool) *Bank { return newWithDevice(enabled, DefaultOptions(), raylibDevice{}) }
+
+// NewWithOptions initializes the device even when the user starts muted. This
+// is important: a later M/options unmute must be able to recover the device.
+func NewWithOptions(opts Options) *Bank {
+	return newWithDevice(true, opts, raylibDevice{})
+}
+
+func newWithDevice(enabled bool, opts Options, dev device) *Bank {
+	opts = clampOptions(opts)
+	b := &Bank{device: dev, enabled: enabled, muted: !enabled, opts: opts,
+		sounds: make(map[string]rl.Sound), modern: make(map[string]rl.Sound),
+		aliases: make(map[string][]effectVoice), cursor: make(map[string]int)}
 	if !enabled {
 		return b
 	}
-	rl.InitAudioDevice()
-	if !rl.IsAudioDeviceReady() {
+	dev.InitAudio()
+	if !dev.AudioReady() {
 		b.enabled = false
 		return b
 	}
-	names := []string{"racket", "table", "click", "loveall", "all", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twentyone", "thirty"}
-	for _, name := range names {
-		data, err := assets.Read("wav/" + name + ".wav")
-		if err != nil {
-			continue
-		}
-		wave := rl.LoadWaveFromMemory(".wav", data, int32(len(data)))
-		sound := rl.LoadSoundFromWave(wave)
-		rl.UnloadWave(wave)
-		if rl.IsSoundValid(sound) {
-			rl.SetSoundVolume(sound, b.volume)
+	for _, name := range originalNames {
+		if sound, ok := dev.LoadSound("wav/" + name + ".wav"); ok {
 			b.sounds[name] = sound
 		}
 	}
-	rl.SetMasterVolume(b.masterVolume())
+	for _, name := range enhancedNames {
+		if sound, ok := dev.LoadSound("audio/enhanced/" + name + ".wav"); ok {
+			b.modern[name] = sound
+		}
+	}
+	for name, sound := range b.sounds {
+		if name == "racket" || name == "table" || name == "click" {
+			b.makeAliases(name, sound, false)
+		}
+	}
+	for name, sound := range b.modern {
+		b.makeAliases(name, sound, true)
+	}
+	b.voice = make(map[string]rl.Sound)
+	for name, sound := range b.sounds {
+		if name != "racket" && name != "table" && name != "click" {
+			b.voice[name] = dev.AliasSound(sound)
+		}
+	}
+	b.loadAmbience()
+	b.applyVolumes()
 	return b
 }
 
-func (b *Bank) Close() {
-	for _, s := range b.sounds {
-		rl.UnloadSound(s)
+func (b *Bank) makeAliases(name string, base rl.Sound, modern bool) {
+	if modern {
+		name = "modern:" + name
 	}
-	if b.enabled {
-		rl.CloseAudioDevice()
+	voices := make([]effectVoice, 0, 4)
+	voices = append(voices, effectVoice{base: base})
+	for range 3 {
+		voices = append(voices, effectVoice{base: base, alias: b.device.AliasSound(base)})
+	}
+	b.aliases[name] = voices
+}
+
+func clampOptions(opts Options) Options {
+	for _, v := range []*int{&opts.Master, &opts.Effects, &opts.Voice, &opts.Music} {
+		*v = max(0, min(100, *v))
+	}
+	return opts
+}
+
+func (b *Bank) Configure(opts Options) {
+	wasEnhanced := b.opts.Enhanced
+	b.opts = clampOptions(opts)
+	if !b.enabled {
+		return
+	}
+	if b.opts.Enhanced && !wasEnhanced {
+		b.loadAmbience()
+	}
+	if !b.opts.Enhanced && wasEnhanced {
+		if b.musicOK {
+			b.device.StopMusic(b.music)
+		}
+		if b.roomOK {
+			b.device.StopMusic(b.room)
+		}
+		b.ambiencePlaying = false
+	}
+	b.applyVolumes()
+}
+
+func (b *Bank) loadAmbience() {
+	if !b.enabled || !b.opts.Enhanced {
+		return
+	}
+	if !b.musicOK && b.music.FrameCount == 0 {
+		b.music, b.musicBacking, b.musicOK = b.device.LoadMusic("audio/music.wav")
+	}
+	if !b.roomOK && b.room.FrameCount == 0 {
+		b.room, b.roomBacking, b.roomOK = b.device.LoadMusic("audio/room.wav")
+	}
+	if b.musicOK {
+		b.music.Looping = true
+	}
+	if b.roomOK {
+		b.room.Looping = true
+	}
+	if !b.ambiencePlaying {
+		if b.musicOK {
+			b.device.PlayMusic(b.music)
+		}
+		if b.roomOK {
+			b.device.PlayMusic(b.room)
+		}
+		b.ambiencePlaying = b.musicOK || b.roomOK
 	}
 }
 
-func (b *Bank) Enabled() bool { return b.enabled && !b.muted }
-func (b *Bank) Muted() bool   { return b.muted }
+func (b *Bank) Close() {
+	if b == nil || b.closed {
+		return
+	}
+	b.closed = true
+	for _, voices := range b.aliases {
+		for _, v := range voices {
+			if v.alias.FrameCount != 0 {
+				b.device.UnloadAlias(v.alias)
+			}
+		}
+	}
+	for _, sound := range b.voice {
+		b.device.UnloadAlias(sound)
+	}
+	for _, sound := range b.sounds {
+		b.device.UnloadSound(sound)
+	}
+	for _, sound := range b.modern {
+		b.device.UnloadSound(sound)
+	}
+	if b.musicOK {
+		b.device.UnloadMusic(b.music, b.musicBacking)
+	}
+	if b.roomOK {
+		b.device.UnloadMusic(b.room, b.roomBacking)
+	}
+	if b.enabled {
+		b.device.CloseAudio()
+	}
+}
+
+func (b *Bank) Enabled() bool    { return b.enabled && !b.muted }
+func (b *Bank) Muted() bool      { return b.muted }
+func (b *Bank) Enhanced() bool   { return b.opts.Enhanced }
+func (b *Bank) Options() Options { return b.opts }
 
 func (b *Bank) masterVolume() float32 {
 	if b.muted {
 		return 0
 	}
-	return b.volume
+	return float32(b.opts.Master) / 100
+}
+
+func (b *Bank) applyVolumes() {
+	if !b.enabled {
+		return
+	}
+	b.device.SetMasterVolume(b.masterVolume())
+	musicVolume := float32(0)
+	if b.opts.Enhanced {
+		musicVolume = float32(b.opts.Music) / 100 * .65
+	}
+	if b.musicOK {
+		b.device.SetMusicVolume(b.music, musicVolume)
+	}
+	if b.roomOK {
+		b.device.SetMusicVolume(b.room, musicVolume*.28)
+	}
 }
 
 func (b *Bank) SetMuted(muted bool) {
 	b.muted = muted
-	if b.enabled {
-		rl.SetMasterVolume(b.masterVolume())
-	}
+	b.applyVolumes()
 }
 
 func (b *Bank) Toggle() bool {
@@ -74,50 +244,136 @@ func (b *Bank) Toggle() bool {
 	return b.Enabled()
 }
 
+// Update advances score sequencing and streams room/music. It does not use
+// wall-clock time to advance gameplay or consume simulation RNG.
+func (b *Bank) Update() {
+	if !b.enabled {
+		return
+	}
+	b.queue.Update(b)
+	if b.musicOK && b.opts.Enhanced {
+		b.device.UpdateMusic(b.music)
+	}
+	if b.roomOK && b.opts.Enhanced {
+		b.device.UpdateMusic(b.room)
+	}
+}
+
+func clampPan(pan float64) float32 {
+	return float32(.5 + math.Max(-1, math.Min(1, pan))*.35)
+}
+
+func (b *Bank) playAlias(name string, volume, pan, pitch float64) {
+	voices := b.aliases[name]
+	if len(voices) == 0 {
+		return
+	}
+	index := b.cursor[name] % len(voices)
+	b.cursor[name] = (index + 1) % len(voices)
+	b.device.PlaySound(voices[index].baseOrAlias(), float32(volume), clampPan(pan), float32(pitch))
+}
+
+func (v effectVoice) baseOrAlias() rl.Sound {
+	if v.alias.FrameCount != 0 {
+		return v.alias
+	}
+	return v.base
+}
+
 func (b *Bank) Play(name string, pan float64) {
 	if !b.Enabled() {
 		return
 	}
-	s, ok := b.sounds[name]
+	b.playAlias(name, float64(b.opts.Effects)/100, pan, 1)
+}
+
+func (b *Bank) PlayVoice(name string, pan float64) {
+	if !b.Enabled() {
+		return
+	}
+	voice, ok := b.voice[name]
 	if !ok {
 		return
 	}
-	if pan < -1 {
-		pan = -1
-	} else if pan > 1 {
-		pan = 1
-	}
-	rl.SetSoundPan(s, float32(.5+pan*.35))
-	rl.PlaySound(s)
+	b.device.PlaySound(voice, float32(b.opts.Voice)/100, clampPan(pan), 1)
 }
 
-func (b *Bank) Racket(x float64) { b.Play("racket", x/1.5) }
-func (b *Bank) Table(x float64)  { b.Play("table", x/1.5) }
-func (b *Bank) Click()           { b.Play("click", 0) }
+func (b *Bank) VoicePlaying() bool {
+	if !b.enabled {
+		return false
+	}
+	for _, sound := range b.voice {
+		if b.device.SoundPlaying(sound) {
+			return true
+		}
+	}
+	return false
+}
 
-func (b *Bank) Score(a, c int) {
-	if a == 0 && c == 0 {
-		b.Play("loveall", 0)
+func (b *Bank) Racket(hit Hit, x float64) {
+	if !b.Enabled() {
 		return
 	}
-	b.Play(number(a), -.15)
-	if a == c {
-		b.Play("all", 0)
+	if !b.opts.Enhanced {
+		b.Play("racket", x/1.5)
+		return
+	}
+	name := "racket_soft"
+	pitch, gain := 1.0, .9
+	switch hit.SwingType {
+	case 2:
+		name, pitch, gain = "racket_smash", .92, 1
+	case 3:
+		name, pitch, gain = "racket_drive", 1.0, 1
+	case 4:
+		name, pitch = "racket_soft", .93
+	case 1:
+		name, pitch = "racket_soft", 1.05
+	}
+	// Actual outgoing speed provides restrained timbral variation, never a
+	// new power mechanic. An original early-contact serve may have zero speed;
+	// use a quiet soft contact rather than inventing a powerful hit.
+	if hit.Speed == 0 {
+		pitch, gain = .82, .35
 	} else {
-		b.Play(number(c), .15)
+		pitch *= 1 + math.Max(-.035, math.Min(.055, (hit.Speed-12)*.003))
+	}
+	b.playAlias("modern:"+name, gain*float64(b.opts.Effects)/100, x/1.5, pitch)
+}
+
+func (b *Bank) Table(x float64) {
+	if !b.Enabled() {
+		return
+	}
+	if b.opts.Enhanced {
+		b.playAlias("modern:table", float64(b.opts.Effects)/100*.9, x/1.5, 1)
+	} else {
+		b.Play("table", x/1.5)
 	}
 }
 
-func number(n int) string {
-	names := []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twentyone"}
-	if n >= 0 && n < len(names) {
-		return names[n]
+func (b *Bank) Net(x float64) {
+	if !b.Enabled() {
+		return
 	}
-	if n > 30 {
-		return "thirty"
+	if b.opts.Enhanced {
+		b.playAlias("modern:net", float64(b.opts.Effects)/100*.9, x/1.5, 1)
+	} else {
+		b.Play("table", x/1.5)
 	}
-	if n > 21 {
-		return "twenty"
-	}
-	return fmt.Sprintf("%d", n)
 }
+
+func (b *Bank) Click() {
+	if !b.Enabled() {
+		return
+	}
+	if b.opts.Enhanced {
+		b.playAlias("modern:click", float64(b.opts.Effects)/100*.8, 0, 1)
+	} else {
+		b.Play("click", 0)
+	}
+}
+
+func (b *Bank) Score(a, c int) { b.queue.Score(a, c, b) }
+
+func (b *Bank) ResetScore() { b.queue.Reset() }

@@ -73,6 +73,12 @@ Windows and macOS use the same Go entry point, but native CGo toolchains and pla
 
 ## Settings and low-spec rendering
 
+Audio defaults to **Enhanced**: distinct racket impacts, table/net sounds,
+sequential score calls, subtle room ambience and an optional ambient music loop.
+Choose **Original** in Options to retain the original sample playback. Separate
+master, effects, voice and music/room buses are saved per user. See
+[docs/AUDIO.md](docs/AUDIO.md) for asset generation and validation limits.
+
 Settings use the platform per-user config directory (`$XDG_CONFIG_HOME` or
 `~/.config` on Linux) under `cannonsmash-modern/settings.json`. Writes are
 validated and atomic. A malformed or unsupported file falls back to defaults
@@ -110,7 +116,7 @@ internal/sim/        pure Go, fixed-step original simulation; no raylib imports
 internal/app/        input sampling, fixed-step accumulator, screens, event routing
 internal/render/     modern court, camera, players, HUD; simulation Z-up → raylib Y-up
 internal/original/   validated original DAT/affine/quaternion loader and leg IK
-internal/audio/      original WAV playback
+internal/audio/      sequential voice queue, buses, original/enhanced playback
 assets/              redistributable original assets and modern replacements
 docs/                architecture, fidelity ledger, provenance
 ```
@@ -122,6 +128,11 @@ Rendering never advances physics. The visual `m_diff` reach is projected from a 
 The authoritative reference is `nan/cannonsmash` at commit `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (CannonSmash 0.7.0). The TypeScript remake is not used as the physics authority. Original quirks such as center-point collision tests, delayed serve swings, status-derived point attribution, and the lack of a two-point requirement in five-point mode are intentionally documented rather than silently changed.
 
 The long soak completes 81 games across all style pairings and match lengths (585,505 ticks), checks invariants/scoring/events and repeats deterministic replays. It exercises 3,592 rally hits, including 1,808 driven human returns and all four serve types. It complements—not replaces—recorded human play and original C++ differential traces.
+
+The original 0.7.0 input code has no direct mouse-speed-to-power path. Earlier
+0.4.5/0.4.6 releases did use hold-to-charge power, and the official tutorial
+mentions drag spin despite no active drag consumer. See the sourced
+[mouse investigation](docs/MOUSE-INVESTIGATION.md).
 
 Still ahead: training/practice, smash replays, recorded human-input regressions, native releases and broader differential playtesting against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
 

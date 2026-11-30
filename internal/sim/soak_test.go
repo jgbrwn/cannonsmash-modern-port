@@ -321,6 +321,9 @@ func runMatchSoak(t *testing.T, cfg Config, tickBudget, matchBudget int) soakRep
 				pointEvents++
 				report.points++
 			case EventServe:
+				if e.Speed < 0 || e.SwingType < ServeMin || e.SwingType > ServeMax || e.Incoming <= 0 {
+					t.Fatalf("cfg %+v match %d tick %d: incomplete serve presentation metadata: %+v", cfg, report.matches, report.ticks, e)
+				}
 				report.serves++
 				if e.Side == 1 {
 					report.humanServes++
@@ -332,6 +335,9 @@ func runMatchSoak(t *testing.T, cfg Config, tickBudget, matchBudget int) soakRep
 					report.humanServeKinds[kind]++
 				}
 			case EventHit:
+				if e.Speed <= 0 || e.Incoming <= 0 || e.SwingType < SwingNormal || e.SwingType > SwingBlock {
+					t.Fatalf("cfg %+v match %d tick %d: incomplete hit presentation metadata: %+v", cfg, report.matches, report.ticks, e)
+				}
 				report.hits++
 				if e.Side == 1 {
 					report.humanHits++

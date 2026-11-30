@@ -80,3 +80,37 @@ func TestPreferencesPreserveTemporaryMuteAndFullscreenIntent(t *testing.T) {
 		t.Fatalf("explicit mute not saved: %+v %v", prefs, err)
 	}
 }
+
+func TestAudioOptionsRoundTripAndOptionEditing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	prefs := settings.Default()
+	prefs.EnhancedAudio = false
+	prefs.MasterVolume, prefs.EffectsVolume = 60, 75
+	prefs.VoiceVolume, prefs.MusicVolume = 80, 20
+	if err := settings.Save(path, prefs); err != nil {
+		t.Fatal(err)
+	}
+	got, _, warning := loadPreferences(path, false)
+	if warning != "" || audioOptions(got) != (audio.Options{Enhanced: false, Master: 60, Effects: 75, Voice: 80, Music: 20}) {
+		t.Fatalf("audio settings not preserved: %+v %q", got, warning)
+	}
+	sound := audio.New(false)
+	sound.Configure(audioOptions(prefs))
+	g := &Game{settingsPath: path, sound: sound, setup: defaultMatchSetup()}
+	g.adjustOption(2, 1) // Original -> enhanced.
+	g.adjustOption(3, -1)
+	g.adjustOption(4, 1)
+	g.adjustOption(5, 1)
+	g.adjustOption(6, -1)
+	opts := g.sound.Options()
+	if !opts.Enhanced || opts.Master != 50 || opts.Effects != 85 || opts.Voice != 90 || opts.Music != 10 {
+		t.Fatalf("option edits not reflected in mixer: %+v", opts)
+	}
+	stored, err := settings.Load(path)
+	if err != nil || audioOptions(stored) != opts {
+		t.Fatalf("option edits not persisted: %+v %v", stored, err)
+	}
+	if wrapVolume(0, -1) != 100 || wrapVolume(100, 1) != 0 {
+		t.Fatal("volume controls must wrap at 0 and 100")
+	}
+}
