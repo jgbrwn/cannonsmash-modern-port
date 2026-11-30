@@ -59,4 +59,4 @@ else
   echo "SHA-256 checksum tool not found" >&2
   exit 1
 fi
-printf '%s\n' "$OUTPUT/$NAME.$([ "$OS" = windows ] && echo zip || echo tar.gz)"
+printf '%s\n' "$ARCHIVE"
