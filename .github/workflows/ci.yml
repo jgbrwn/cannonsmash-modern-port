@@ -101,11 +101,16 @@ jobs:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
         run: |
           ./scripts/package-release.sh "$VERSION" windows amd64 build/csmash dist
+          unzip -p dist/*.zip '*/csmash.exe' > dist/packaged-csmash.exe
+          cmp build/csmash dist/packaged-csmash.exe
       - name: Package macOS app
         if: matrix.target == 'macos'
         env:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
-        run: ./scripts/package-release.sh "$VERSION" macos arm64 build/csmash dist
+        run: |
+          ./scripts/package-release.sh "$VERSION" macos arm64 build/csmash dist
+          unzip -p dist/*.zip '*/CannonSmash Modern.app/Contents/MacOS/csmash' > dist/packaged-csmash
+          cmp build/csmash dist/packaged-csmash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-${{ matrix.target }}-${{ matrix.arch }}
@@ -137,6 +142,8 @@ jobs:
           go version -m build/csmash | grep 'vcs.modified=false'
           file build/csmash | grep 'ELF 64-bit LSB.*x86-64'
           ./scripts/package-release.sh "$VERSION" linux amd64 build/csmash dist
+          tar --wildcards -xOf dist/*.tar.gz '*/csmash' > dist/packaged-csmash
+          cmp build/csmash dist/packaged-csmash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-linux-amd64
