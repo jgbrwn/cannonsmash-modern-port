@@ -18,11 +18,16 @@ func requireVec3Close(t *testing.T, got, want Vec3, eps float64) {
 }
 
 // Golden numbers independently evaluated from Ball::Move's analytic formulae.
+// Native math libraries/code generation can differ by a few double-precision
+// ULPs (observed on Apple Silicon macOS). Test the equations to 1e-12, not a
+// particular libm's last bits; same-platform replay tests remain bit-exact.
+const crossPlatformPhysicsEpsilon = 1e-12
+
 func TestBallMoveGoldenNoSpin(t *testing.T) {
 	b := ball{x: Vec3{.1, -1, .9}, v: Vec3{1, 4, 2}, status: 0}
 	b.advance(nil)
-	requireVec3Close(t, b.x, Vec3{.10999250352511325, -.9600299858995456, .9194952519707694}, 2e-15)
-	requireVec3Close(t, b.v, Vec3{.9985011244116729, 3.9940044976466917, 1.899075712371314}, 2e-13)
+	requireVec3Close(t, b.x, Vec3{.10999250352511325, -.9600299858995456, .9194952519707694}, crossPlatformPhysicsEpsilon)
+	requireVec3Close(t, b.v, Vec3{.9985011244116729, 3.9940044976466917, 1.899075712371314}, crossPlatformPhysicsEpsilon)
 	if b.spin != (Vec2{}) || b.status != 0 {
 		t.Fatalf("unexpected spin/status: %+v %d", b.spin, b.status)
 	}
@@ -32,9 +37,9 @@ func TestBallMoveGoldenSidespin(t *testing.T) {
 	b := ball{x: Vec3{.2, -.8, 1}, v: Vec3{2, 3, 1}, spin: Vec2{X: .7, Y: -.2}, status: 0}
 	b.advance(nil)
 	// Regression values from the original exponential rotation and integration.
-	requireVec3Close(t, b.x, Vec3{.219880001878776, -.769952839069771, 1.00955272345276}, 2e-14)
-	requireVec3Close(t, b.v, Vec3{1.9760007620414, 3.0093985161955, .910567091484751}, 2e-13)
-	if !closeTo(b.spin.X, .7*math.Exp(-PHY*Tick), 2e-15) {
+	requireVec3Close(t, b.x, Vec3{.219880001878776, -.769952839069771, 1.00955272345276}, crossPlatformPhysicsEpsilon)
+	requireVec3Close(t, b.v, Vec3{1.9760007620414, 3.0093985161955, .910567091484751}, crossPlatformPhysicsEpsilon)
+	if !closeTo(b.spin.X, .7*math.Exp(-PHY*Tick), crossPlatformPhysicsEpsilon) {
 		t.Fatalf("spin decay: %.16g", b.spin.X)
 	}
 }

@@ -126,6 +126,8 @@ docs/                architecture, fidelity, provenance and validation
 
 The renderer and audio system consume completed simulation state/events;
 they never advance physics. See [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Same-platform replays are deterministic; small native math-library differences
+across OS/CPU architectures are documented in [NUMERICS.md](docs/NUMERICS.md).
 
 ## Build from source
 

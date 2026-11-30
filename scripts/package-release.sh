@@ -42,9 +42,5 @@ if [ "$OS" = windows ]; then
 else
   tar -C "$STAGE" -czf "$OUTPUT/$NAME.tar.gz" "$NAME"
 fi
-if command -v sha256sum >/dev/null; then
-  ( CDPATH= cd -- "$OUTPUT" && sha256sum "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
-else
-  ( CDPATH= cd -- "$OUTPUT" && shasum -a 256 "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
-fi
+( CDPATH= cd -- "$OUTPUT" && shasum -a 256 "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )
 printf '%s\n' "$OUTPUT/$NAME.$([ "$OS" = windows ] && echo zip || echo tar.gz)"

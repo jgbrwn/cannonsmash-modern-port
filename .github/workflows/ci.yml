@@ -94,8 +94,18 @@ jobs:
           else
             file build/csmash | grep 'Mach-O 64-bit arm64 executable'
           fi
-          ./scripts/package-release.sh "$VERSION" "${{ matrix.target }}" \
-            "${{ matrix.arch }}" build/csmash dist
+      - name: Package Windows with MSYS2 tools
+        if: matrix.target == 'windows'
+        shell: msys2 {0}
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
+        run: |
+          ./scripts/package-release.sh "$VERSION" windows amd64 build/csmash dist
+      - name: Package macOS app
+        if: matrix.target == 'macos'
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
+        run: ./scripts/package-release.sh "$VERSION" macos arm64 build/csmash dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-${{ matrix.target }}-${{ matrix.arch }}
