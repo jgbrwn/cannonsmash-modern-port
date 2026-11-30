@@ -8,9 +8,10 @@ OS=${2:?target OS: linux macos windows}
 ARCH=${3:?target architecture: amd64 arm64}
 BINARY=${4:?path to native binary}
 OUTPUT=${5:-"$ROOT/dist"}
-# MSYS2's native Windows zip executable does not understand POSIX /d/...
-# paths. Convert archive destinations at the shell boundary, while retaining
-# ordinary POSIX paths on Linux and macOS.
+# zip runs inside STAGE. Resolve a caller's relative output directory first,
+# or dist/archive.zip would incorrectly mean STAGE/dist/archive.zip.
+mkdir -p "$OUTPUT"
+OUTPUT=$(CDPATH= cd -- "$OUTPUT" && pwd)
 if command -v cygpath >/dev/null 2>&1; then
   OUTPUT=$(cygpath -am "$OUTPUT")
 fi
@@ -23,7 +24,7 @@ trap 'rm -rf "$STAGE"' EXIT
 NAME="cannonsmash-modern-${VERSION}-${OS}-${ARCH}"
 PACKAGE="$STAGE/$NAME"
 umask 022
-mkdir -p "$PACKAGE/licenses" "$OUTPUT"
+mkdir -p "$PACKAGE/licenses"
 for file in LICENSE NOTICE README.md; do cp "$ROOT/$file" "$PACKAGE/$file"; done
 cp "$ROOT/packaging/README.txt" "$PACKAGE/START-HERE.txt"
 cp "$ROOT"/licenses/* "$PACKAGE/licenses/"
