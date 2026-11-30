@@ -44,8 +44,17 @@ not repeatedly lose sight of its original goals.
       Add persistent fullscreen and first-person default; native CI is green.
 - [x] Make **0.6.6 Classic compatibility preview** the sticky desktop default with separate
       ball/serve/return/status/CPU paths, source audit and all-style soak.
-- [ ] Keep screenshots, README, release notes and fidelity docs synchronized
-      with each user-visible change.
+- [x] Keep screenshots, README, release notes and fidelity docs synchronized
+      through the current desktop-polish milestone; continue with each change.
+- [x] Native branded icon resources (Windows PE/ICO, macOS ICNS, Linux desktop
+      and hicolor assets) plus embedded multi-size live-window icons.
+- [x] Actionable How to Play menu, guided match entry, control references,
+      camera preview and source/license pages.
+- [x] Correct source integer mouse quantization; persistent virtual pointer
+      history, one post-batch physical warp, focus-safe catch-up and tested
+      held-button/no-tick delivery. Windows DPI/feel validation remains open.
+- [x] Rebalance audible music, separate Music/Room controls, honest device
+      availability and explicit audio-device retry.
 
 ## Fidelity hardening — next development priority
 
@@ -65,7 +74,8 @@ not repeatedly lose sight of its original goals.
 
 ## Desktop polish
 
-- [ ] Better interactive serve tutorial and clearer first-run guidance.
+- [x] Clearer first-run guidance and actionable serve/control help.
+- [ ] Expand guided serve help into the original complete training/tutorial mode.
 - [ ] Original training/practice mode and smash replays.
 - [ ] Remaining original presentation details and optional modern player assets.
 - [ ] Additional accessibility/input options that do not silently alter the

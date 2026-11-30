@@ -11,10 +11,19 @@ START
   macOS:    double-click CannonSmash Modern.app
   Linux:    run ./csmash from a terminal
 
+Linux also includes share/applications and share/icons resources for an
+optional desktop-menu installation. Copy these under ~/.local/share and put
+csmash on PATH (or change the launcher's Exec= line to its absolute path).
+
 Use O for graphics, audio, camera, player models and fullscreen (also F11).
+Music and Room have separate 0-100% controls. Music plays in Enhanced mode
+above 0%; new installations default to 60%. If audio is unavailable, activate
+Sound or press M to retry the device instead of leaving a false ON state.
 Use S for Classic/0.7 rules, match length, difficulty and player styles.
-H explains controls. The first-person camera is the new-install default.
-The cursor hides only during focused play and returns in menus/pause.
+H opens working guided-play actions, control references, camera preview and
+source/credits links. Every item supports mouse and keyboard activation.
+The first-person camera is the new-install default. The cursor hides only
+during focused play and returns in menus/pause. Focus loss pauses a match.
 
 Mouse moves your player. Left / middle / right mouse buttons swing (and toss
 on serve). Click again to strike the tossed ball. Keyboard grid selects shot

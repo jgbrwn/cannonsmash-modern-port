@@ -100,7 +100,7 @@ func TestInputRisingEdgesServeCycleAndMouseVelocity(t *testing.T) {
 	in.MouseX = 440
 	in.MouseY = 280
 	m.Step(in)
-	if got, want := m.human.v, (Vec3{X: .5, Y: 1.0 / 3}); got != want {
+	if got, want := m.human.v, (Vec3{X: .5, Y: .25}); got != want {
 		t.Fatalf("mouse velocity got %+v want %+v", got, want)
 	}
 	m.resetBall(&m.ball)
@@ -291,5 +291,30 @@ func TestDefaultPenAttackReplayFingerprint(t *testing.T) {
 	}
 	if ballHash != 0xd750aa183ff09d48 || playerHash != 0x7f60ae5ee6a18aae {
 		t.Fatalf("default PenAttack behavior changed: ball=%016x players=%016x", ballHash, playerHash)
+	}
+}
+
+func TestMouseVelocityPreservesOriginalIntegerDivision(t *testing.T) {
+	for _, ruleset := range []Ruleset{Ruleset07, RulesetClassic066} {
+		for _, test := range []struct {
+			x, y         float64
+			wantX, wantY float64
+		}{
+			{440, 280, .5, .25},   // -20 / 15 == -1 in C++, not -4/3.
+			{419, 281, 0, .25},    // Small X offset truncates to zero.
+			{381, 319, 0, -.25},   // Negative long division truncates toward zero.
+			{439, 319, .25, -.25}, // Opposite diagonal, same quantization.
+			{460, 260, .75, .5},   // Larger offsets retain original scale.
+		} {
+			cfg := DefaultConfig()
+			cfg.Ruleset = ruleset
+			m := NewMatch(cfg)
+			in := neutralInput()
+			in.MouseX, in.MouseY = test.x, test.y
+			m.Step(in)
+			if got := m.human.v; got.X != test.wantX || got.Y != test.wantY || got.Z != 0 {
+				t.Errorf("ruleset %v mouse (%v,%v): got %+v, want X=%v Y=%v", ruleset, test.x, test.y, got, test.wantX, test.wantY)
+			}
+		}
 	}
 }

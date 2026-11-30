@@ -28,7 +28,8 @@ func TestDefaultMatchesCurrentGameDefaults(t *testing.T) {
 		MasterVolume:  70,
 		EffectsVolume: 85,
 		VoiceVolume:   90,
-		MusicVolume:   30,
+		MusicVolume:   60,
+		RoomVolume:    30,
 		Trail:         true,
 		OriginalModel: true,
 		Fullscreen:    false,
@@ -90,6 +91,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		EffectsVolume: 80,
 		VoiceVolume:   95,
 		MusicVolume:   25,
+		RoomVolume:    35,
 		Trail:         false,
 		OriginalModel: false,
 		Fullscreen:    true,
@@ -116,8 +118,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if raw["version"] != float64(SchemaVersion) {
 		t.Errorf("saved version = %v, want %d", raw["version"], SchemaVersion)
 	}
-	if len(raw) != 17 {
-		t.Errorf("saved JSON has %d fields, want 17: %s", len(raw), data)
+	if len(raw) != 18 {
+		t.Errorf("saved JSON has %d fields, want 18: %s", len(raw), data)
 	}
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
@@ -384,6 +386,8 @@ func TestSaveValidationErrors(t *testing.T) {
 		{"voice high", func(c *Config) { c.VoiceVolume = 101 }},
 		{"music low", func(c *Config) { c.MusicVolume = -1 }},
 		{"music high", func(c *Config) { c.MusicVolume = 101 }},
+		{"room low", func(c *Config) { c.RoomVolume = -1 }},
+		{"room high", func(c *Config) { c.RoomVolume = 101 }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

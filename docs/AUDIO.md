@@ -5,8 +5,9 @@
 **Enhanced** is the default presentation. **Original** keeps the unmodified
 upstream WAV samples and their original event routing (including table sound at
 a net contact). Neither mode affects physics, input, shot selection or scoring.
-The Options screen has separate master, effects, score-voice and music/room
-buses (0–100 percent). `M` mutes without losing the saved mute preference when
+The Options screen has separate master, effects, score-voice, music and room
+buses (0–100 percent). New installations default to Music 60% and Room 30%.
+Music plays only in Enhanced mode; set Music Volume above 0% to hear it. `M` mutes without losing the saved mute preference when
 `-mute` is used for a temporary launch.
 
 Enhanced mode adds deterministic, original procedural replacement effects:
@@ -38,7 +39,10 @@ Dedicated aliases for each spoken cue preserve its sample format; no alias is
 retargeted to different PCM data.
 
 Music and room playback is stopped in Original mode and resumed exactly once
-when Enhanced is selected. Their embedded WAV backing data is retained until
+when Enhanced is selected. The mixer compensates for raylib centered-pan gain
+without the former hidden 0.65 music trim; Music/Room are independent. If the
+OS device fails, Options reports AUDIO UNAVAILABLE and the Sound control or M
+explicitly retries initialization. Their embedded WAV backing data is retained until
 the decoder is unloaded. Audio-device availability is separate from mute: a
 muted start can be unmuted later, and a missing device never prevents play.
 

@@ -1,0 +1,14 @@
+/*
+ * CannonSmash Modern native Windows resources.
+ * Copyright (C) 2026 CannonSmash Modern contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * Build only on Windows with MinGW-w64 windres, from the repository root:
+ *   windres -i packaging/windows/csmash.rc -O coff \
+ *     -o cmd/csmash/csmash_windows_amd64.syso
+ *
+ * Go automatically links that target-named COFF object into csmash.exe.
+ * Do not compile this resource on Linux/macOS and do not check in the .syso.
+ */
+/* ICON is a resource-compiler keyword; no C/C++ headers are required. */
+1 ICON "../../assets/branding/icon.ico"

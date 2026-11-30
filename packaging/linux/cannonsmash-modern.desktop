@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CannonSmash Modern
+Comment=Play the classic open-source table-tennis game
+Exec=csmash
+Icon=cannonsmash-modern
+Terminal=false
+Categories=Game;SportsGame;
+Keywords=table-tennis;ping-pong;sports;cannonsmash;
+StartupNotify=true
+StartupWMClass=csmash

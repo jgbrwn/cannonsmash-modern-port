@@ -71,8 +71,14 @@ func (m *Match) humanInput(p *player, in Input) {
 		// m_dragX/m_dragY only drives rendering/history, not HitBall spin.
 	} else {
 		w, h := m.cfg.WindowWidth, m.cfg.WindowHeight
-		v := Vec3{X: (in.MouseX - float64(w)/2) / (float64(w) / 40) * float64(p.side), Y: -(in.MouseY - float64(h)/2) / (float64(h) / 40) * float64(p.side)}
-		v = v.Scale(.25)
+		// Both original releases store pointer coordinates and window sizes as
+		// C++ long. Their division by (window/40) therefore truncates toward
+		// zero before conversion to double, and vector3d::operator/=(4) does
+		// the floating-point quarter afterward. Preserve both stages rather
+		// than replacing the source expression with one continuous division.
+		xDiv, yDiv := w/40, h/40
+		v := Vec3{X: float64((int64(in.MouseX)-int64(w/2))/int64(xDiv)*int64(p.side)) / 4,
+			Y: float64(-(int64(in.MouseY)-int64(h/2))/int64(yDiv)*int64(p.side)) / 4}
 		p.v = v
 	}
 	buttons := [3]bool{in.Swing1, in.Swing2, in.Swing3}

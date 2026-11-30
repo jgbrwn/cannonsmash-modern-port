@@ -1,0 +1,20 @@
+CannonSmash Modern branding assets
+==================================
+
+Copyright (C) 2026 CannonSmash Modern contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+
+The icon.svg source, all raster PNG derivatives, icon.ico, icon.icns and the
+matching Windows resource script are original artwork/source created for
+CannonSmash Modern. They use the GNU General Public License version 2 or
+(at your option) any later version, like the rest of this derivative.
+See LICENSE and NOTICE in the source repository or release package.
+
+The artwork was authored as simple vector geometry: a table-tennis paddle,
+ball, net and foreshortened court. No external image, stock icon, traced logo,
+AI-generated image, third-party font or third-party artwork is incorporated.
+The colors are derived from the modern application's existing Ink, Paper,
+Mint, Gold, Blue and Coral palette.
+
+This is an unofficial derivative brand asset. It does not claim endorsement
+by the original CannonSmash authors.

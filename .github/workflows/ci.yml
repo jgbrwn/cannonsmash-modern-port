@@ -38,6 +38,35 @@ jobs:
             libxcursor-dev libxi-dev
       - name: Verify formatting
         run: test -z "$(gofmt -l cmd internal tools)"
+      - name: Validate checked-in icon containers
+        run: |
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          ico = Path('assets/branding/icon.ico').read_bytes()
+          assert ico[:4] == b'\0\0\1\0', 'bad ICO magic/type'
+          count = struct.unpack_from('<H', ico, 4)[0]
+          assert count == 7
+          sizes = []
+          for i in range(count):
+              w, h, _, _, _, _, length, offset = struct.unpack_from('<BBBBHHII', ico, 6 + i * 16)
+              assert ico[offset:offset + 8] == b'\x89PNG\r\n\x1a\n'
+              assert offset + length <= len(ico)
+              sizes.append((w or 256, h or 256))
+          assert sizes == [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)]
+          icns = Path('assets/branding/icon.icns').read_bytes()
+          assert icns[:4] == b'icns' and struct.unpack_from('>I', icns, 4)[0] == len(icns)
+          offset, chunks = 8, []
+          while offset < len(icns):
+              kind = icns[offset:offset + 4]
+              length = struct.unpack_from('>I', icns, offset + 4)[0]
+              assert length >= 8 and offset + length <= len(icns)
+              assert icns[offset + 8:offset + 16] == b'\x89PNG\r\n\x1a\n'
+              chunks.append(kind)
+              offset += length
+          assert offset == len(icns) and len(chunks) == 11
+          print('ICO: 7 PNG frames; ICNS: 11 bounded PNG chunks')
+          PY
       - run: go vet ./...
       - run: go test ./...
       - run: go build -trimpath -o build/csmash ./cmd/csmash
@@ -84,6 +113,12 @@ jobs:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
         run: |
           go test ./...
+          if [ "${{ matrix.target }}" = windows ]; then
+            # Go links target-named .syso files automatically. Generate this
+            # COFF resource only on Windows; never embed a Linux icon into PE.
+            windres -i packaging/windows/csmash.rc -O coff \
+              -o cmd/csmash/csmash_windows_amd64.syso
+          fi
           go build -trimpath -ldflags='-s -w' -o build/csmash ./cmd/csmash
           go version -m build/csmash
           go version -m build/csmash | grep "vcs.revision=${{ github.sha }}"
@@ -104,6 +139,17 @@ jobs:
           unzip -p dist/*.zip '*/csmash.exe' > dist/packaged-csmash.exe
           sha256sum build/csmash dist/packaged-csmash.exe
           test "$(sha256sum build/csmash | cut -d' ' -f1)" = "$(sha256sum dist/packaged-csmash.exe | cut -d' ' -f1)"
+          objdump -h dist/packaged-csmash.exe | grep -E '[[:space:]]\.rsrc[[:space:]]'
+          objdump -x dist/packaged-csmash.exe > dist/packaged-pe.txt
+          sed -n '/The \.rsrc Resource Directory section:/,/Sections:/p' dist/packaged-pe.txt > dist/packaged-rsrc.txt
+          grep -E 'Type Table:.*IDs: 2' dist/packaged-rsrc.txt
+          grep -E 'Name Table:.*IDs: 7' dist/packaged-rsrc.txt
+          grep -F 'Entry: ID: 0x000003, Value: 0x80000020' dist/packaged-rsrc.txt
+          grep -E 'Entry: ID: 0x0+e, Value:' dist/packaged-rsrc.txt
+          windres -J coff -i cmd/csmash/csmash_windows_amd64.syso -O rc -o dist/packaged-resources.rc
+          grep -E '1[[:space:]]+(ICON|3[[:space:]]*/\* RT_ICON)' dist/packaged-resources.rc
+          grep -F '14 /* RT_GROUP_ICON */' dist/packaged-resources.rc
+          unzip -l dist/*.zip '*/licenses/Branding.txt'
       - name: Package macOS app
         if: matrix.target == 'macos'
         env:
@@ -115,6 +161,23 @@ jobs:
           unzip -p dist/*.zip '*/CannonSmash Modern.app/Contents/Info.plist' > dist/packaged-Info.plist
           plutil -lint dist/packaged-Info.plist
           plutil -extract LSMinimumSystemVersion raw dist/packaged-Info.plist | grep -x 13.0
+          plutil -extract CFBundleIconFile raw dist/packaged-Info.plist | grep -x icon.icns
+          unzip -p dist/*.zip '*/CannonSmash Modern.app/Contents/Resources/icon.icns' > dist/packaged-icon.icns
+          cmp assets/branding/icon.icns dist/packaged-icon.icns
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          data = Path('dist/packaged-icon.icns').read_bytes()
+          assert data[:4] == b'icns'
+          assert struct.unpack_from('>I', data, 4)[0] == len(data)
+          offset = 8
+          while offset < len(data):
+              length = struct.unpack_from('>I', data, offset + 4)[0]
+              assert length >= 8 and offset + length <= len(data)
+              offset += length
+          assert offset == len(data)
+          print('Packaged ICNS magic, length and chunks valid')
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-${{ matrix.target }}-${{ matrix.arch }}
@@ -148,6 +211,10 @@ jobs:
           ./scripts/package-release.sh "$VERSION" linux amd64 build/csmash dist
           tar --wildcards -xOf dist/*.tar.gz '*/csmash' > dist/packaged-csmash
           cmp build/csmash dist/packaged-csmash
+          tar -tzf dist/*.tar.gz | grep '/share/applications/cannonsmash-modern.desktop$'
+          tar -tzf dist/*.tar.gz | grep '/share/icons/hicolor/256x256/apps/cannonsmash-modern.png$'
+          tar --wildcards -xOf dist/*.tar.gz '*/share/icons/hicolor/256x256/apps/cannonsmash-modern.png' > dist/packaged-icon-256.png
+          cmp assets/branding/icon-256.png dist/packaged-icon-256.png
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-linux-amd64

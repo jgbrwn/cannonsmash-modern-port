@@ -85,6 +85,27 @@ MSYS2 MinGW64 environment. Do not use the Linux package script to manufacture
 an untested foreign-OS executable. Package version strings become filenames,
 not in-game version metadata; keep `packaging/Info.plist` in sync for macOS.
 
+## Branding resources
+
+The original vector icon and checked-in PNG/ICO/ICNS derivatives live in
+`assets/branding/`. See `assets/branding/README.md` for the Python 3.10+ and
+Pillow 11.3.0 regeneration command and `tools/generate-icons --check` for
+byte-for-byte reproducibility and container validation. No downloaded artwork,
+ImageMagick or macOS `iconutil` is needed.
+
+The Windows CI job runs MinGW-w64 `windres` on `packaging/windows/csmash.rc`
+**before `go build`**, producing the target-specific, untracked
+`cmd/csmash/csmash_windows_amd64.syso`. Go discovers that filename
+automatically. It is a Windows-native COFF resource, not a Linux icon embedded
+into PE and not a hand-written Go embedding directive. CI checks the built
+PE's `.rsrc` section and extracts the resource script to verify icon ID 1.
+
+macOS declares `CFBundleIconFile=icon.icns` and packages that ICNS in the app
+bundle's `Contents/Resources`. Linux packages include the freedesktop launcher
+in `share/applications` plus hicolor PNGs (16–512) and scalable SVG in
+`share/icons`. These are installation resources alongside the directly
+runnable binary, not an icon embedded into the ELF executable.
+
 ## Maintenance
 
 When gameplay, controls, settings or visuals change, update the README and

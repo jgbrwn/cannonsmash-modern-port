@@ -227,7 +227,12 @@ func (h *HUD) DrawMenu(title, eyebrow, subtitle string, items []MenuItem, select
 		titleSize *= .78
 	}
 	h.text(title, left, height*.07+25*scale, titleSize, Paper, true)
-	h.text(subtitle, left, height*.07+85*scale, 14*scale, Muted, false)
+	subtitleY := height*.07 + 85*scale
+	if height < 600 {
+		// Keep the subtitle between the compact title and paged cards.
+		subtitleY = layout.Top - 22*scale
+	}
+	h.text(subtitle, left, subtitleY, 14*scale, Muted, false)
 	clicked := -1
 	mouse := rl.GetMousePosition()
 	for i, item := range items {
@@ -243,7 +248,8 @@ func (h *HUD) DrawMenu(title, eyebrow, subtitle string, items []MenuItem, select
 		}
 		rl.DrawRectangleRounded(rec, .08, 8, c)
 		if i == selected {
-			rl.DrawRectangle(int32(left), int32(y+10*scale), 3, int32(44*scale), Mint)
+			indicatorHeight := min(44*scale, layout.RowHeight-8*scale)
+			rl.DrawRectangle(int32(left), int32(y+(layout.RowHeight-indicatorHeight)/2), 3, int32(indicatorHeight), Mint)
 		}
 		if layout.RowHeight < 52*scale {
 			h.text(item.Label, left+16*scale, y+8*scale, 14*scale, Paper, true)

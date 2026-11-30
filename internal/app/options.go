@@ -31,14 +31,21 @@ func (g *Game) optionsItems() []render.MenuItem {
 	if opts.Enhanced {
 		mode = "ENHANCED"
 	}
+	soundState := onOff(!g.sound.Muted())
+	soundDetail := "M also works in a match; mute is independent of audio availability"
+	if !g.sound.Available() {
+		soundState = "UNAVAILABLE"
+		soundDetail = "No playback device; Enter/M retries initialization"
+	}
 	return []render.MenuItem{
 		{Label: "QUALITY  /  " + qualityName(g.quality), Detail: "LOW disables MSAA next launch; gameplay stays identical", Key: "← →"},
-		{Label: "SOUND  /  " + onOff(!g.sound.Muted()), Detail: "M also works in a match; mute is independent of audio availability", Key: "← →"},
+		{Label: "SOUND  /  " + soundState, Detail: soundDetail, Key: "← →"},
 		{Label: "AUDIO MODE  /  " + mode, Detail: "Enhanced impacts, room and music / original sample playback", Key: "← →"},
 		{Label: fmt.Sprintf("MASTER VOLUME  /  %d%%", opts.Master), Detail: "Overall listening level; saved per user", Key: "← →"},
 		{Label: fmt.Sprintf("EFFECTS VOLUME  /  %d%%", opts.Effects), Detail: "Racket, table, net and menu feedback", Key: "← →"},
 		{Label: fmt.Sprintf("VOICE VOLUME  /  %d%%", opts.Voice), Detail: "Sequential score calls never overlap each other", Key: "← →"},
-		{Label: fmt.Sprintf("MUSIC & ROOM  /  %d%%", opts.Music), Detail: "Original procedural music and subtle indoor ambience", Key: "← →"},
+		{Label: fmt.Sprintf("MUSIC VOLUME  /  %d%%", opts.Music), Detail: "Enhanced procedural music; 0% is off, Original mode has no music", Key: "← →"},
+		{Label: fmt.Sprintf("ROOM VOLUME  /  %d%%", opts.Room), Detail: "Independent subtle indoor ambience; saved per user", Key: "← →"},
 		{Label: "BALL TRAIL  /  " + onOff(g.showTrail), Detail: "Presentation only; T also works in a match", Key: "← →"},
 		{Label: "CAMERA  /  " + cameraName(g.camera), Detail: "Used for the next match; C cycles views in play", Key: "← →"},
 		{Label: "PLAYERS  /  " + modelName(g.originalModel), Detail: "Original DAT animation or lightweight procedural models", Key: "← →"},
@@ -71,12 +78,14 @@ func (g *Game) adjustOption(row, direction int) {
 	case 6:
 		opts.Music = wrapVolume(opts.Music, direction)
 	case 7:
-		g.showTrail = !g.showTrail
+		opts.Room = wrapVolume(opts.Room, direction)
 	case 8:
-		g.camera = (g.camera + direction + 3) % 3
+		g.showTrail = !g.showTrail
 	case 9:
-		g.originalModel = !g.originalModel
+		g.camera = (g.camera + direction + 3) % 3
 	case 10:
+		g.originalModel = !g.originalModel
+	case 11:
 		g.setFullscreen(!g.fullscreen)
 	}
 	g.sound.Configure(opts)
@@ -89,7 +98,7 @@ func wrapVolume(value, direction int) int {
 
 func (g *Game) updateOptions() {
 	items := g.optionsItems()
-	if clicked := menuHit(len(items)); clicked >= 0 {
+	if clicked := g.menuMouseHit(len(items), g.optionsSelection); clicked >= 0 {
 		g.optionsSelection = clicked
 		g.changeOption(clicked)
 	}
@@ -120,5 +129,5 @@ func (g *Game) drawOptions() {
 	if g.settingsMessage != "" {
 		footer = fmt.Sprintf("SETTINGS NOTICE  /  %s", g.settingsMessage)
 	}
-	g.hud.DrawMenu("OPTIONS", "PRESENTATION & COMFORT", "Saved per user. No option changes physics, controls or AI.", g.optionsItems(), g.optionsSelection, footer)
+	g.drawPagedMenu("OPTIONS", "PRESENTATION & COMFORT", "Saved per user. No option changes physics, controls or AI.", g.optionsItems(), g.optionsSelection, footer)
 }

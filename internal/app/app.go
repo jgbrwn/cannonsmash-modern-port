@@ -11,6 +11,7 @@ import (
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/jgbrwn/cannonsmash-modern-port/assets"
 	"github.com/jgbrwn/cannonsmash-modern-port/internal/audio"
 	"github.com/jgbrwn/cannonsmash-modern-port/internal/render"
 	"github.com/jgbrwn/cannonsmash-modern-port/internal/sim"
@@ -36,9 +37,14 @@ type Game struct {
 	setup            matchSetup
 	setupSelection   int
 	optionsSelection int
+	helpSelection    int
+	helpPage         int
+	helpNotice       string
+	helpClickGuard   bool
 	quality, camera  int
 	menuSelection    int
 	paused           bool
+	focusPause       bool
 	debug            bool
 	showTrail        bool
 	originalModel    bool
@@ -47,6 +53,8 @@ type Game struct {
 	accumulator      float64
 	last             time.Time
 	input            sim.Input
+	pointer          pointerTracker
+	buttons          buttonBatch
 	message          string
 	messageTime      float64
 	impact           float64
@@ -116,6 +124,23 @@ func Run() error {
 		return fmt.Errorf("could not create an OpenGL window")
 	}
 	defer rl.CloseWindow()
+	images := make([]rl.Image, 0, 4)
+	for _, size := range []int{16, 32, 48, 256} {
+		data, err := assets.Read(fmt.Sprintf("branding/icon-%d.png", size))
+		if err != nil {
+			continue
+		}
+		icon := rl.LoadImageFromMemory(".png", data, int32(len(data)))
+		if rl.IsImageValid(icon) {
+			images = append(images, *icon)
+		}
+	}
+	if len(images) > 0 {
+		rl.SetWindowIcons(images, int32(len(images)))
+		for i := range images {
+			rl.UnloadImage(&images[i])
+		}
+	}
 	rl.SetWindowMinSize(640, 400)
 	rl.SetExitKey(0)
 	rl.SetTargetFPS(int32(f.fps))
@@ -158,8 +183,11 @@ func (g *Game) newMatch() {
 	g.match = sim.NewMatch(cfg)
 	g.bodyOffsets = [2]sim.BodyOffset{}
 	g.trail = g.trail[:0]
+	g.pointer.reset()
+	g.buttons.reset()
 	g.accumulator = 0
 	g.paused = false
+	g.focusPause = false
 	g.message = ""
 	g.sound.ResetScore()
 }
@@ -170,11 +198,12 @@ func (g *Game) loop() error {
 		now := frameStart
 		dt := now.Sub(g.last).Seconds()
 		g.last = now
-		if dt > .1 {
-			dt = .1
-		} // do not spiral after a dragged window or breakpoint
+		// Preserve elapsed simulation time like the original IdleFunc. Focus
+		// loss/pause is handled explicitly; do not silently discard a slow
+		// frame's ticks or turn a short press into a one-tick click.
 		g.elapsed += dt
 		g.globalInput()
+		g.updateFocus()
 		g.updateCursorVisibility()
 		g.sound.Update()
 		switch g.screen {
@@ -238,6 +267,24 @@ func (g *Game) reportBenchmark() error {
 // original absolute 800x600 mouse mechanics.
 func cursorHiddenDuringPlay(active, focused bool) bool { return active && focused }
 
+// updateFocus excludes time spent in another application and automatically
+// pauses an active match. Ordinary frame stalls still receive full catch-up;
+// a background window never accumulates minutes of gameplay time.
+func (g *Game) updateFocus() {
+	if g.screen != playScreen {
+		return
+	}
+	if !rl.IsWindowFocused() {
+		if !g.paused {
+			g.paused = true
+			g.focusPause = true
+			g.message = "PAUSED  /  WINDOW FOCUS LOST"
+		}
+		g.accumulator = 0
+		g.buttons.reset()
+	}
+}
+
 func (g *Game) updateCursorVisibility() {
 	active := g.screen == playScreen && !g.paused && !g.match.Snapshot().GameOver
 	hide := cursorHiddenDuringPlay(active, rl.IsWindowFocused())
@@ -245,6 +292,9 @@ func (g *Game) updateCursorVisibility() {
 		return
 	}
 	if hide {
+		// Keep raylib's physical SetMousePosition warping available. Its
+		// DisabledCursor/raw-delta mode suppresses X11 WarpPointer and would
+		// change the original absolute-position/recenter mechanics.
 		rl.HideCursor()
 	} else {
 		rl.ShowCursor()
@@ -301,7 +351,7 @@ func (g *Game) menuItems() []render.MenuItem {
 
 func (g *Game) updateMenu() {
 	items := g.menuItems()
-	if clicked := menuHit(len(items)); clicked >= 0 {
+	if clicked := g.menuMouseHit(len(items), g.menuSelection); clicked >= 0 {
 		g.menuSelection = clicked
 		g.activateMenu()
 	}
@@ -330,6 +380,10 @@ func (g *Game) updateMenu() {
 	}
 	if rl.IsKeyPressed(rl.KeyH) {
 		g.screen = helpScreen
+		g.helpPage = 0
+		g.helpSelection = 0
+		g.helpNotice = ""
+		g.helpClickGuard = false
 	}
 	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyQ) {
 		g.quit = true
@@ -346,6 +400,10 @@ func (g *Game) activateMenu() {
 		g.sound.Click()
 	case 2:
 		g.screen = helpScreen
+		g.helpPage = 0
+		g.helpSelection = 0
+		g.helpNotice = ""
+		g.helpClickGuard = false
 		g.sound.Click()
 	case 3:
 		g.screen = optionsScreen
@@ -367,7 +425,7 @@ func (g *Game) setupItems() []render.MenuItem {
 
 func (g *Game) updateSetup() {
 	items := g.setupItems()
-	if clicked := menuHit(len(items)); clicked >= 0 {
+	if clicked := g.menuMouseHit(len(items), g.setupSelection); clicked >= 0 {
 		g.setupSelection = clicked
 		if clicked == len(items)-1 {
 			g.startMatch()
@@ -416,8 +474,65 @@ func (g *Game) startMatch() {
 }
 
 func (g *Game) updateHelp() {
-	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyH) {
+	if g.helpClickGuard {
+		// Consume the same click that closed a detail page; never activate an
+		// item underneath it on the restored, possibly paged root menu.
+		g.helpClickGuard = false
+		return
+	}
+	if g.helpPage != 0 {
+		if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyH) || rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+			g.helpPage = 0
+			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+				g.helpClickGuard = true
+			}
+		}
+		return
+	}
+	items := g.helpItems()
+	if clicked := g.menuMouseHit(len(items), g.helpSelection); clicked >= 0 {
+		g.helpSelection = clicked
+		g.activateHelp(clicked)
+	}
+	if rl.IsKeyPressed(rl.KeyDown) {
+		g.helpSelection = (g.helpSelection + 1) % len(items)
+		g.sound.Click()
+	}
+	if rl.IsKeyPressed(rl.KeyUp) {
+		g.helpSelection = (g.helpSelection + len(items) - 1) % len(items)
+		g.sound.Click()
+	}
+	if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeySpace) {
+		g.activateHelp(g.helpSelection)
+	}
+	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyH) {
 		g.screen = menuScreen
+	}
+}
+
+func (g *Game) activateHelp(row int) {
+	g.sound.Click()
+	switch row {
+	case 0, 1:
+		// A normal match is the honest interactive demonstration: no alternate
+		// controls or physics. Contextual serve/swing hints remain on screen.
+		g.demo = false
+		g.startMatch()
+		g.message = "Move the mouse, then click to toss and again to swing"
+		g.messageTime = 6
+	case 2:
+		g.helpPage = 1
+	case 3:
+		g.helpPage = 2
+	case 4:
+		g.camera = (g.camera + 1) % 3
+		g.helpNotice = "Camera: " + cameraName(g.camera)
+		g.savePreferences()
+	case 5:
+		g.helpPage = 3
+	case 6:
+		rl.OpenURL("https://github.com/jgbrwn/cannonsmash-modern-port")
+		g.helpNotice = "Opening the public source repository in your browser"
 	}
 }
 
@@ -425,6 +540,7 @@ func (g *Game) updatePlay(dt float64) {
 	if rl.IsKeyPressed(rl.KeyQ) {
 		g.screen = menuScreen
 		g.paused = false
+		g.focusPause = false
 		return
 	}
 	s := g.match.Snapshot()
@@ -434,24 +550,34 @@ func (g *Game) updatePlay(dt float64) {
 	}
 	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyP) || rl.IsKeyPressed(rl.KeyEnter) && !s.GameOver {
 		g.paused = !g.paused
+		g.focusPause = false
 	}
 	if g.paused {
 		g.accumulator = 0
+		// Do not inherit native movement or a deferred click from the pause.
+		// The next active sample establishes a fresh pointer origin.
+		g.pointer.reset()
+		g.buttons.reset()
+		// The next unpaused frame establishes a fresh time origin. Without
+		// this, removing the dt clamp would replay the entire pause.
+		g.last = time.Now()
 		return
 	}
 	mouse := rl.GetMousePosition()
-	g.input.MouseX, g.input.MouseY = mapMouse(float64(mouse.X), float64(mouse.Y), rl.GetScreenWidth(), rl.GetScreenHeight())
+	width, height := rl.GetScreenWidth(), rl.GetScreenHeight()
+	g.input.MouseX, g.input.MouseY = g.pointer.sample(float64(mouse.X), float64(mouse.Y), width, height)
 	g.input.TargetKey = targetKey()
-	g.input.Swing1 = rl.IsMouseButtonDown(rl.MouseButtonLeft)
-	g.input.Swing2 = rl.IsMouseButtonDown(rl.MouseButtonMiddle)
-	g.input.Swing3 = rl.IsMouseButtonDown(rl.MouseButtonRight)
+	down := [3]bool{rl.IsMouseButtonDown(rl.MouseButtonLeft), rl.IsMouseButtonDown(rl.MouseButtonMiddle), rl.IsMouseButtonDown(rl.MouseButtonRight)}
+	released := [3]bool{rl.IsMouseButtonReleased(rl.MouseButtonLeft), rl.IsMouseButtonReleased(rl.MouseButtonMiddle), rl.IsMouseButtonReleased(rl.MouseButtonRight)}
+	held := g.buttons.begin(down, released)
+	g.input.Swing1, g.input.Swing2, g.input.Swing3 = held[0], held[1], held[2]
 	g.input.ServeType = rl.IsKeyDown(rl.KeySpace)
 	if g.demo {
 		g.demoInput()
 	}
 	g.accumulator += dt
 	steps := 0
-	for g.accumulator >= sim.Tick && steps < 12 {
+	for g.accumulator >= sim.Tick {
 		g.match.Step(g.input)
 		g.updateBodyOffsets()
 		g.accumulator -= sim.Tick
@@ -471,10 +597,16 @@ func (g *Game) updatePlay(dt float64) {
 			}
 		}
 		if !g.demo {
-			x, y := recenterMouse(g.input.MouseX, g.input.MouseY)
-			g.input.MouseX, g.input.MouseY = x, y
-			rl.SetMousePosition(int(x*float64(rl.GetScreenWidth())/800), int(y*float64(rl.GetScreenHeight())/600))
+			g.input.MouseX, g.input.MouseY = g.pointer.recenter()
 		}
+	}
+	if !g.demo && steps > 0 {
+		x, y := g.pointer.warp(width, height)
+		rl.SetMousePosition(x, y)
+	}
+	g.buttons.end(released)
+	if steps == 0 && !g.demo {
+		g.buttons.deferWithoutTick(down)
 	}
 	g.messageTime -= dt
 	g.impact = math.Max(0, g.impact-dt*3.5)
@@ -622,32 +754,67 @@ func (g *Game) drawSetup() {
 	g.hud.DrawMenu("MATCH SETUP", "ORIGINAL PLAYERS & RULES", "Choose your style. Every setting uses the original mechanics.", g.setupItems(), g.setupSelection, "↑ ↓  SELECT     ← →  CHANGE     ENTER  START / CHANGE     S / ESC  BACK")
 }
 
-func (g *Game) drawHelp() {
-	serveItem := render.MenuItem{Label: "SERVE TYPE  /  SPACE", Detail: "0.7 snapshot: cycle normal, backspin and two sidespin serves before tossing.", Key: "04"}
-	if g.setup.ruleset == sim.RulesetClassic066 {
-		serveItem = render.MenuItem{Label: "SERVE SPIN  /  THREE BUTTONS", Detail: "0.6.6 Classic: choose a button to toss with its serve spin; no Space cycle.", Key: "04"}
+func (g *Game) helpItems() []render.MenuItem {
+	serveDetail := "Interactive serve help for the selected ruleset; three buttons in Classic, Space cycle in 0.7."
+	return []render.MenuItem{
+		{Label: "PRACTICE MOVEMENT & SWINGS", Detail: "Start a real match with extended mouse and timing guidance.", Key: "PLAY"},
+		{Label: "LEARN TO SERVE", Detail: serveDetail, Key: "PLAY"},
+		{Label: "KEYBOARD PLACEMENT GRID", Detail: "Open the complete four-row target map and depth guide.", Key: "VIEW"},
+		{Label: "SERVE & SWING REFERENCE", Detail: "Timing, button behavior and ruleset-specific serve details.", Key: "VIEW"},
+		{Label: "CAMERA  /  " + cameraName(g.camera), Detail: "Cycle the live preview camera; this setting is remembered.", Key: "← →"},
+		{Label: "ABOUT / GPL-2.0-OR-LATER", Detail: "Original credits, modifications, source and no-warranty notice.", Key: "VIEW"},
+		{Label: "OPEN SOURCE REPOSITORY", Detail: "Open the official project page in your default browser.", Key: "OPEN"},
 	}
-	items := []render.MenuItem{{Label: "MOVE  /  MOUSE", Detail: "Position your player. Assisted backswing remains original.", Key: "01"}, {Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Backhand / varied / forehand. Click to toss and again to serve.", Key: "02"}, {Label: "AIM  /  KEYBOARD GRID", Detail: "Rows set depth: 1–0 deep, Q–P long, A–; medium, Z–/ short.", Key: "03"}, serveItem, {Label: "VIEW & TOOLS", Detail: "C camera  ·  F2 quality  ·  T trail  ·  F1 simulation  ·  F3 capture", Key: "05"}, {Label: "ABOUT / GPL-2.0-OR-LATER", Detail: "Original CannonSmash © Kanna Yoshihiro & contributors. Unofficial 2026 Go port.", Key: "06"}, {Label: "SOURCE & WARRANTY", Detail: "github.com/jgbrwn/cannonsmash-modern-port  ·  No warranty; see LICENSE & NOTICE.", Key: "07"}}
-	g.hud.DrawMenu("HOW TO PLAY", "ORIGINAL CONTROLS, CLEARLY EXPLAINED", "Timing matters. Placement wins. Form affects shot accuracy.", items, -1, "ENTER / ESC  BACK     F11  FULLSCREEN     M  SOUND     GPL-2.0+ · SOURCE LINKED ABOVE")
+}
+
+func (g *Game) drawHelp() {
+	if g.helpPage != 0 {
+		g.drawHelpDetail()
+		return
+	}
+	subtitle := "Choose an item with mouse or arrows. Enter activates it."
+	if g.helpNotice != "" {
+		subtitle = g.helpNotice
+	}
+	g.drawPagedMenu("HOW TO PLAY", "INTERACTIVE CONTROLS & REFERENCE", subtitle, g.helpItems(), g.helpSelection, "↑ ↓  SELECT     ENTER / CLICK  OPEN     H / ESC  BACK")
+}
+
+func (g *Game) drawHelpDetail() {
+	title, eyebrow := "PLACEMENT GRID", "KEYBOARD TARGET REFERENCE"
+	items := []render.MenuItem{
+		{Label: "DEEP  /  1 2 3 4 5 6 7 8 9 0", Detail: "Deepest opponent-court target row.", Key: "1–0"},
+		{Label: "LONG  /  Q W E R T Y U I O P", Detail: "Long targets; columns also choose left/right placement.", Key: "Q–P"},
+		{Label: "MEDIUM  /  A S D F G H J K L ;", Detail: "Mid-depth targets using the same columns.", Key: "A–;"},
+		{Label: "SHORT  /  Z X C V B N M , . /", Detail: "Short targets near the net. The target persists until changed.", Key: "Z–/"},
+		{Label: "BACK TO CONTROLS", Detail: "Return to the interactive How to Play menu.", Key: "ESC"},
+	}
+	if g.helpPage == 2 {
+		title, eyebrow = "SERVE & SWING", "TIMING REFERENCE"
+		serve := "Classic: left/middle/right selects straight, knuckle or backspin serve. Fixed 2.5 m/s toss."
+		if g.setup.ruleset == sim.Ruleset07 {
+			serve = "0.7: Space cycles four serve types before tossing; buttons choose toss height."
+		}
+		items = []render.MenuItem{
+			{Label: "MOVE  /  MOUSE", Detail: "Absolute pointer position controls velocity; it eases toward center each tick.", Key: "01"},
+			{Label: "SWING  /  LEFT · MIDDLE · RIGHT", Detail: "Press just before contact. Buttons select behavior, not direct power levels.", Key: "02"},
+			{Label: "SERVE  /  CLICK THEN CLICK", Detail: serve, Key: "03"},
+			{Label: "FORM & AUTOMATIC BACKSWING", Detail: "Original assist starts the swing; time your button press to release it.", Key: "04"},
+			{Label: "BACK TO CONTROLS", Detail: "Return to the interactive How to Play menu.", Key: "ESC"},
+		}
+	} else if g.helpPage == 3 {
+		title, eyebrow = "ABOUT", "CANNONSMASH MODERN"
+		items = []render.MenuItem{
+			{Label: "ORIGINAL CANNONSMASH", Detail: "© Kanna Yoshihiro and contributors. This is an unofficial derivative.", Key: "01"},
+			{Label: "MODERN GO / RAYLIB PORT", Detail: "100 Hz simulation separated from OpenGL presentation and audio.", Key: "02"},
+			{Label: "LICENSE  /  GPL-2.0-OR-LATER", Detail: "Source and original/new game assets; see LICENSE, NOTICE and provenance.", Key: "03"},
+			{Label: "NO WARRANTY", Detail: "Provided as-is, without warranty. See the bundled GPL license for details.", Key: "04"},
+			{Label: "BACK TO CONTROLS", Detail: "Return to the interactive How to Play menu.", Key: "ESC"},
+		}
+	}
+	g.hud.DrawMenu(title, eyebrow, "Reference pages close with Enter, Escape, H or a click.", items, -1, "ENTER / H / ESC / CLICK  BACK")
 }
 
 func levelName(l sim.Level) string { return [...]string{"EASY", "NORMAL", "HARD", "TSUBORISH"}[l] }
 func qualityName(q int) string     { return [...]string{"LOW", "BALANCED", "HIGH"}[q] }
-
-func menuHit(count int) int {
-	if !rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-		return -1
-	}
-	w, height := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
-	layout := render.LayoutMenu(w, height, count)
-	mouse := rl.GetMousePosition()
-	for i := 0; i < count; i++ {
-		y := layout.Top + float32(i)*layout.RowStep
-		if rl.CheckCollisionPointRec(mouse, rl.NewRectangle(layout.Left, y, w*.47, layout.RowHeight)) {
-			return i
-		}
-	}
-	return -1
-}
 
 func init() { runtime.LockOSThread() }

@@ -70,12 +70,14 @@ make the original desktop experience pleasant to run and build today:
   [the full Classic audit](docs/CLASSIC-066.md) for scope and remaining proof.
 - Cursor hidden only during focused play, restored in menus/pause; borderless
   fullscreen from Options or `F11`; first-person camera for new installations.
+  Native Windows, macOS and Linux icons are included in release packages.
 - Original 20-part DAT player meshes, eight 50-frame animation clips,
   source-derived leg IK and visual-only predicted body reach.
 - Modern court/HUD, scalable quality, trail/target indicators, three cameras,
   pause/rematch and fullscreen.
 - **Enhanced or Original audio:** distinct impacts, table/net sounds,
-  non-overlapping score calls, room/music buses and independent volume levels.
+  non-overlapping score calls, independent room and music volume controls. Music defaults to an audible 60%;
+  set Music Volume above 0% and use Enhanced audio (Original has no music).
 - Atomic, validated per-user settings and safe recovery from bad config files.
 
 ![Default Classic ruleset and match setup](docs/screenshots/match-setup.png)
@@ -167,6 +169,13 @@ Useful launch options:
 ```
 
 ## Audio, graphics and settings
+
+How to Play (`H`) now contains working actions: start guided movement/swing
+practice or serve guidance, open the keyboard grid and timing references, cycle
+the camera, view credits/license information, or open the official repository.
+Menu items work with both mouse clicks and keyboard navigation.
+
+![Interactive How to Play menu](docs/screenshots/how-to-play.png)
 
 Options (`O`) saves quality, sound, audio mode/volumes, camera, trail, player
 models and fullscreen. Match Setup (`S`) saves ruleset, length, difficulty and

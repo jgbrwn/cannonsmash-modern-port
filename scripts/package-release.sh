@@ -29,6 +29,7 @@ for file in LICENSE NOTICE README.md; do cp "$ROOT/$file" "$PACKAGE/$file"; done
 cp "$ROOT/packaging/README.txt" "$PACKAGE/START-HERE.txt"
 cp "$ROOT"/licenses/* "$PACKAGE/licenses/"
 cp "$ROOT/assets/fonts/LICENSE-DejaVu.txt" "$PACKAGE/licenses/DejaVu-source-provenance.txt"
+cp "$ROOT/assets/branding/LICENSE.txt" "$PACKAGE/licenses/Branding.txt"
 mkdir -p "$PACKAGE/docs"
 cp "$ROOT"/docs/{ARCHITECTURE,AUDIO,CLASSIC-066,MOUSE-INVESTIGATION,PROVENANCE}.md "$PACKAGE/docs/"
 find "$PACKAGE" -type f -exec chmod 0644 {} +
@@ -38,11 +39,27 @@ if [ "$OS" = macos ]; then
   cp "$BINARY" "$APP/Contents/MacOS/csmash"
   chmod 755 "$APP/Contents/MacOS/csmash"
   cp "$ROOT/packaging/Info.plist" "$APP/Contents/Info.plist"
+  cp "$ROOT/assets/branding/icon.icns" "$APP/Contents/Resources/icon.icns"
 else
   cp "$BINARY" "$PACKAGE/csmash"
   [ "$OS" != windows ] || mv "$PACKAGE/csmash" "$PACKAGE/csmash.exe"
   if [ "$OS" = windows ]; then chmod 755 "$PACKAGE/csmash.exe"; else chmod 755 "$PACKAGE/csmash"; fi
 fi
+if [ "$OS" = linux ]; then
+  # The package is directly runnable; these files also let a user or distro
+  # install the launcher and hicolor icon without renaming source assets.
+  mkdir -p "$PACKAGE/share/applications" "$PACKAGE/share/icons/hicolor"
+  cp "$ROOT/packaging/linux/cannonsmash-modern.desktop" "$PACKAGE/share/applications/"
+  for size in 16 32 48 64 128 256 512; do
+    destination="$PACKAGE/share/icons/hicolor/${size}x${size}/apps"
+    mkdir -p "$destination"
+    cp "$ROOT/assets/branding/icon-${size}.png" "$destination/cannonsmash-modern.png"
+  done
+  mkdir -p "$PACKAGE/share/icons/hicolor/scalable/apps"
+  cp "$ROOT/assets/branding/icon.svg" "$PACKAGE/share/icons/hicolor/scalable/apps/cannonsmash-modern.svg"
+fi
+# Normalize packaged data after adding native metadata and icon resources.
+find "$PACKAGE" -type f ! -name csmash ! -name csmash.exe -exec chmod 0644 {} +
 if [ "$OS" = linux ]; then
   ARCHIVE="$OUTPUT/$NAME.tar.gz"
   tar -C "$STAGE" -czf "$ARCHIVE" "$NAME"

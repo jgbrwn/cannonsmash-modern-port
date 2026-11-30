@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 CannonSmash Modern contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Generate and validate CannonSmash Modern's original desktop icon family.
+
+Usage (from any directory):
+    python3 tools/generate-icons
+    python3 tools/generate-icons --check
+    python3 tools/generate-icons --output-dir /tmp/csmash-icons
+
+Requires Python 3.10+ and Pillow 10+ (generated and tested with Pillow 11.3.0):
+    python3 -m venv .venv
+    .venv/bin/pip install Pillow==11.3.0
+    .venv/bin/python tools/generate-icons --check
+
+No network, iconutil, ImageMagick, CairoSVG or external image is used. The
+standard-library XML/path parser below intentionally supports only the simple
+SVG subset used by assets/branding/icon.svg; it is not a general SVG renderer.
+PNG frames are rendered from a 4x surface with Lanczos downsampling. ICO uses
+PNG-compressed frames. ICNS is a standard big-endian chunk container whose
+entries are PNG data, including legacy small-size and Retina representations.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import math
+from pathlib import Path
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+
+try:
+    from PIL import Image, ImageDraw, PngImagePlugin
+except ImportError:
+    sys.stderr.write(
+        "Pillow is required. Create a virtual environment and run:\n"
+        "  python3 -m pip install Pillow==11.3.0\n"
+    )
+    raise SystemExit(2)
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "assets/branding/icon.svg"
+OUTPUT = ROOT / "assets/branding"
+LOGICAL_SIZE = 1024
+SUPERSAMPLE = 4
+PNG_SIZES = (16, 24, 32, 48, 64, 128, 256, 512, 1024)
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+# ICNS OSType -> encoded pixel width. icp4/5/6 are the non-Retina small icons;
+# ic11/12/13/14 are 2x representations; ic07/08/09/10 are 1x large icons.
+ICNS_LAYOUT = (
+    (b"icp4", 16),
+    (b"ic11", 32),
+    (b"icp5", 32),
+    (b"ic12", 64),
+    (b"icp6", 64),
+    (b"ic07", 128),
+    (b"ic13", 256),
+    (b"ic08", 256),
+    (b"ic14", 512),
+    (b"ic09", 512),
+    (b"ic10", 1024),
+)
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+TOKEN = re.compile(r"[MmLlHhVvCcZz]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+
+
+def color(value: str, opacity: float = 1.0) -> tuple[int, int, int, int]:
+    """Parse the hex colors used by the source (no named-color dependency)."""
+    value = value.lstrip("#")
+    if len(value) == 3:
+        value = "".join(c * 2 for c in value)
+    if len(value) != 6:
+        raise ValueError(f"unsupported SVG color: {value!r}")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (
+        round(255 * opacity),
+    )
+
+
+def number(value: str | None, default: float = 0.0) -> float:
+    return float(value) if value is not None else default
+
+
+def svg_path(data: str) -> tuple[list[list[tuple[float, float]]], list[bool]]:
+    """Flatten M/L/H/V/C/Z paths into polygons/polylines.
+
+    Cubics are sampled densely before 4x rasterization. Multiple movetos create
+    separate subpaths. The source icon has no arcs, quadratic curves or transforms.
+    """
+    tokens = TOKEN.findall(data)
+    pos = 0
+    command = ""
+    current = (0.0, 0.0)
+    start = current
+    paths: list[list[tuple[float, float]]] = []
+    closed: list[bool] = []
+    active: list[tuple[float, float]] | None = None
+
+    def take() -> float:
+        nonlocal pos
+        if pos >= len(tokens) or tokens[pos].isalpha():
+            raise ValueError(f"invalid SVG path near token {pos}: {data}")
+        value = float(tokens[pos])
+        pos += 1
+        return value
+
+    def point(relative: bool = False) -> tuple[float, float]:
+        x, y = take(), take()
+        return (current[0] + x, current[1] + y) if relative else (x, y)
+
+    while pos < len(tokens):
+        if tokens[pos].isalpha():
+            command = tokens[pos]
+            pos += 1
+        if not command:
+            raise ValueError("SVG path must start with a command")
+        upper = command.upper()
+        relative = command.islower()
+        if upper == "Z":
+            if active is None:
+                raise ValueError("closepath without moveto")
+            active.append(start)
+            closed[-1] = True
+            current = start
+            active = None
+            command = ""
+            continue
+        if upper == "M":
+            current = point(relative)
+            start = current
+            active = [current]
+            paths.append(active)
+            closed.append(False)
+            # Subsequent coordinate pairs after moveto are implicit linetos.
+            command = "l" if relative else "L"
+            continue
+        if active is None:
+            raise ValueError(f"{command} before moveto in SVG path")
+        if upper == "L":
+            current = point(relative)
+            active.append(current)
+        elif upper in ("H", "V"):
+            value = take()
+            if upper == "H":
+                current = (current[0] + value if relative else value, current[1])
+            else:
+                current = (current[0], current[1] + value if relative else value)
+            active.append(current)
+        elif upper == "C":
+            control1 = point(relative)
+            control2 = point(relative)
+            end = point(relative)
+            origin = current
+            for step in range(1, 33):
+                t = step / 32
+                u = 1 - t
+                active.append(tuple(
+                    u ** 3 * origin[i] + 3 * u * u * t * control1[i]
+                    + 3 * u * t * t * control2[i] + t ** 3 * end[i]
+                    for i in (0, 1)
+                ))
+            current = end
+        else:
+            raise ValueError(f"unsupported SVG path command {command!r}")
+    return paths, closed
+
+
+class IconRenderer:
+    """Render this icon's rect/circle/path/linearGradient SVG subset."""
+
+    def __init__(self, source: Path):
+        self.tree = ET.parse(source)
+        self.root = self.tree.getroot()
+        if self.root.tag != "{http://www.w3.org/2000/svg}svg":
+            raise ValueError("icon source must be an SVG document")
+        if self.root.get("viewBox") != "0 0 1024 1024":
+            raise ValueError("icon.svg must retain its 0 0 1024 1024 viewBox")
+        if self.root.findall(".//{http://www.w3.org/2000/svg}image"):
+            raise ValueError("external/raster images are forbidden in icon.svg")
+        self.scale = SUPERSAMPLE
+        side = LOGICAL_SIZE * self.scale
+        self.image = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        self.gradients = {
+            node.get("id"): node
+            for node in self.root.findall(
+                "{http://www.w3.org/2000/svg}defs/{http://www.w3.org/2000/svg}linearGradient"
+            )
+        }
+
+    def coords(self, points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [(x * self.scale, y * self.scale) for x, y in points]
+
+    def paint_stroke(self, points, fill, width, closed, linecap, opacity):
+        if fill in (None, "none") or not width:
+            return
+        layer = Image.new("RGBA", self.image.size)
+        draw = ImageDraw.Draw(layer)
+        scaled = self.coords(points)
+        rgba = color(fill, opacity)
+        line_width = max(1, round(width * self.scale))
+        if closed:
+            draw.line(scaled, fill=rgba, width=line_width, joint="curve")
+        else:
+            draw.line(scaled, fill=rgba, width=line_width, joint="curve")
+            if linecap == "round" and scaled:
+                radius = line_width / 2
+                for x, y in (scaled[0], scaled[-1]):
+                    draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=rgba)
+        self.image.alpha_composite(layer)
+
+    def render(self):
+        def visit(node, inherited):
+            attrs = dict(inherited)
+            for key in ("fill", "stroke", "stroke-width", "stroke-linecap", "opacity"):
+                if key in node.attrib:
+                    attrs[key] = node.get(key)
+            opacity = number(attrs.get("opacity"), 1)
+            tag = node.tag.rsplit("}", 1)[-1]
+            if tag == "g":
+                for child in node:
+                    visit(child, attrs)
+                return
+            paths = []
+            closed = []
+            if tag == "rect":
+                x, y = number(node.get("x")), number(node.get("y"))
+                w, h = number(node.get("width")), number(node.get("height"))
+                rx = number(node.get("rx"))
+                if rx:
+                    # rounded_rectangle is drawn directly; gradients only need a
+                    # polygon mask, so rounded source rects here use solid fills.
+                    shape_layer = Image.new("RGBA", self.image.size)
+                    d = ImageDraw.Draw(shape_layer)
+                    box = tuple(v * self.scale for v in (x, y, x + w, y + h))
+                    fill_name = attrs.get("fill", "#000")
+                    if fill_name.startswith("url("):
+                        mask = Image.new("L", self.image.size)
+                        ImageDraw.Draw(mask).rounded_rectangle(
+                            box, radius=rx * self.scale, fill=round(255 * opacity))
+                        # Reuse the gradient routine with the rounded mask.
+                        gradient_node = self.gradients[fill_name[5:-1]]
+                        self._gradient_masked(gradient_node, (x, y, x + w, y + h), mask)
+                    else:
+                        d.rounded_rectangle(box, radius=rx * self.scale,
+                                            fill=color(fill_name, opacity))
+                        self.image.alpha_composite(shape_layer)
+                else:
+                    paths = [[(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)]]
+                    closed = [True]
+            elif tag == "circle":
+                cx, cy, r = (number(node.get(k)) for k in ("cx", "cy", "r"))
+                fill_name = attrs.get("fill", "#000")
+                box = (cx - r, cy - r, cx + r, cy + r)
+                if fill_name.startswith("url("):
+                    mask = Image.new("L", self.image.size)
+                    ImageDraw.Draw(mask).ellipse(
+                        tuple(v * self.scale for v in box), fill=round(255 * opacity))
+                    self._gradient_masked(self.gradients[fill_name[5:-1]], box, mask)
+                else:
+                    layer = Image.new("RGBA", self.image.size)
+                    ImageDraw.Draw(layer).ellipse(
+                        tuple(v * self.scale for v in box), fill=color(fill_name, opacity))
+                    self.image.alpha_composite(layer)
+                return
+            elif tag == "path":
+                paths, closed = svg_path(node.get("d", ""))
+            else:
+                return
+            if paths:
+                fill_name = attrs.get("fill", "#000")
+                if fill_name.startswith("url("):
+                    mask = Image.new("L", self.image.size)
+                    draw = ImageDraw.Draw(mask)
+                    for points, is_closed in zip(paths, closed):
+                        if is_closed:
+                            draw.polygon(self.coords(points), fill=round(255 * opacity))
+                    flat = [p for path in paths for p in path]
+                    bounds = (min(p[0] for p in flat), min(p[1] for p in flat),
+                              max(p[0] for p in flat), max(p[1] for p in flat))
+                    self._gradient_masked(self.gradients[fill_name[5:-1]], bounds, mask)
+                elif fill_name != "none":
+                    layer = Image.new("RGBA", self.image.size)
+                    draw = ImageDraw.Draw(layer)
+                    for points, is_closed in zip(paths, closed):
+                        if is_closed:
+                            draw.polygon(self.coords(points), fill=color(fill_name, opacity))
+                    self.image.alpha_composite(layer)
+                for points, is_closed in zip(paths, closed):
+                    self.paint_stroke(points, attrs.get("stroke"), number(attrs.get("stroke-width")),
+                                      is_closed, attrs.get("stroke-linecap"), opacity)
+
+        for child in self.root:
+            visit(child, {})
+        return self.image
+
+    def _gradient_masked(self, node, bounds, mask):
+        x0, y0, x1, y1 = bounds
+        gx1, gy1 = number(node.get("x1"), 0), number(node.get("y1"), 0)
+        gx2, gy2 = number(node.get("x2"), 1), number(node.get("y2"), 0)
+        dx, dy = gx2 - gx1, gy2 - gy1
+        denominator = dx * dx + dy * dy
+        if not denominator or x1 <= x0 or y1 <= y0:
+            raise ValueError("invalid SVG gradient geometry")
+        stops = sorted((number(stop.get("offset")),
+                        color(stop.get("stop-color", "#000"), number(stop.get("stop-opacity"), 1)))
+                       for stop in node)
+        if not stops:
+            raise ValueError("empty SVG gradient")
+        tile_w = max(2, min(256, math.ceil((x1 - x0) * self.scale)))
+        tile_h = max(2, min(256, math.ceil((y1 - y0) * self.scale)))
+        pixels = []
+        for py in range(tile_h):
+            uy = py / (tile_h - 1)
+            for px in range(tile_w):
+                ux = px / (tile_w - 1)
+                t = max(0.0, min(1.0, ((ux - gx1) * dx + (uy - gy1) * dy) / denominator))
+                right = next((s for s in stops if s[0] >= t), stops[-1])
+                left = next((s for s in reversed(stops) if s[0] <= t), stops[0])
+                blend = 0 if right[0] == left[0] else (t - left[0]) / (right[0] - left[0])
+                pixels.append(tuple(round(left[1][c] + blend * (right[1][c] - left[1][c]))
+                                    for c in range(4)))
+        tile = Image.new("RGBA", (tile_w, tile_h))
+        tile.putdata(pixels)
+        target_w = round((x1 - x0) * self.scale) + 2
+        target_h = round((y1 - y0) * self.scale) + 2
+        tile = tile.resize((target_w, target_h), Image.Resampling.BICUBIC)
+        layer = Image.new("RGBA", self.image.size)
+        layer.paste(tile, (math.floor(x0 * self.scale) - 1, math.floor(y0 * self.scale) - 1))
+        self.image.paste(layer, (0, 0), mask)
+
+
+def png_bytes(image: Image.Image, metadata=True) -> bytes:
+    stream = io.BytesIO()
+    info = None
+    if metadata:
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Software", "CannonSmash Modern tools/generate-icons")
+        info.add_text("Copyright", "2026 CannonSmash Modern contributors; GPL-2.0-or-later")
+    image.save(stream, "PNG", compress_level=9, pnginfo=info)
+    return stream.getvalue()
+
+
+def make_icns(png_frames: dict[int, bytes]) -> bytes:
+    chunks = []
+    for kind, size in ICNS_LAYOUT:
+        payload = png_frames[size]
+        chunks.append(kind + struct.pack(">I", len(payload) + 8) + payload)
+    body = b"".join(chunks)
+    return b"icns" + struct.pack(">I", len(body) + 8) + body
+
+
+def validate_ico(data: bytes):
+    if len(data) < 22 or struct.unpack_from("<HHH", data) != (0, 1, len(ICO_SIZES)):
+        raise ValueError("invalid ICO header or frame count")
+    ranges = []
+    found = []
+    for index, expected in enumerate(ICO_SIZES):
+        entry = struct.unpack_from("<BBBBHHII", data, 6 + 16 * index)
+        width = entry[0] or 256
+        height = entry[1] or 256
+        if (width, height, entry[2], entry[3], entry[5]) != (expected, expected, 0, 0, 32):
+            raise ValueError(f"invalid ICO directory entry for {expected}px: {entry}")
+        length, offset = entry[6:]
+        if offset < 6 + 16 * len(ICO_SIZES) or offset + length > len(data):
+            raise ValueError("out-of-bounds ICO image")
+        payload = data[offset:offset + length]
+        if not payload.startswith(PNG_MAGIC):
+            raise ValueError("ICO frames must be PNG-compressed RGBA")
+        with Image.open(io.BytesIO(payload)) as frame:
+            frame.load()
+            if frame.format != "PNG" or frame.size != (expected, expected) or frame.mode != "RGBA":
+                raise ValueError(f"invalid decoded {expected}px ICO frame")
+        ranges.append((offset, offset + length))
+        found.append(expected)
+    if max(end for _, end in ranges) != len(data):
+        raise ValueError("trailing or overlapping data in ICO")
+    if sorted(found) != sorted(ICO_SIZES):
+        raise ValueError("incomplete ICO size set")
+
+
+def validate_icns(data: bytes):
+    if len(data) < 16 or data[:4] != b"icns" or struct.unpack_from(">I", data, 4)[0] != len(data):
+        raise ValueError("invalid ICNS magic or declared length")
+    offset = 8
+    found = []
+    while offset < len(data):
+        if offset + 8 > len(data):
+            raise ValueError("truncated ICNS chunk header")
+        kind = data[offset:offset + 4]
+        length = struct.unpack_from(">I", data, offset + 4)[0]
+        if length < 8 or offset + length > len(data):
+            raise ValueError(f"invalid ICNS chunk length for {kind!r}")
+        expected = dict(ICNS_LAYOUT).get(kind)
+        if expected is None:
+            raise ValueError(f"unexpected ICNS chunk {kind!r}")
+        payload = data[offset + 8:offset + length]
+        if not payload.startswith(PNG_MAGIC):
+            raise ValueError(f"ICNS {kind!r} is not PNG data")
+        with Image.open(io.BytesIO(payload)) as frame:
+            frame.load()
+            if frame.format != "PNG" or frame.size != (expected, expected) or frame.mode != "RGBA":
+                raise ValueError(f"invalid decoded ICNS {kind!r}")
+        found.append((kind, expected))
+        offset += length
+    if offset != len(data) or found != list(ICNS_LAYOUT):
+        raise ValueError("incomplete or inconsistent ICNS layout")
+
+
+def generate(source: Path) -> dict[str, bytes]:
+    surface = IconRenderer(source).render()
+    frames = {size: surface.resize((size, size), Image.Resampling.LANCZOS) for size in PNG_SIZES}
+    png_frames = {size: png_bytes(frame) for size, frame in frames.items()}
+    outputs = {"icon.png": png_frames[1024]}
+    for size in PNG_SIZES[:-1]:
+        outputs[f"icon-{size}.png"] = png_frames[size]
+    ico_stream = io.BytesIO()
+    frames[1024].save(ico_stream, "ICO", sizes=[(size, size) for size in ICO_SIZES],
+                      append_images=[frames[size] for size in ICO_SIZES])
+    outputs["icon.ico"] = ico_stream.getvalue()
+    outputs["icon.icns"] = make_icns(png_frames)
+    for name, data in outputs.items():
+        if name.endswith(".png"):
+            expected = 1024 if name == "icon.png" else int(name[5:-4])
+            if not data.startswith(PNG_MAGIC):
+                raise ValueError(f"{name}: bad PNG magic")
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
+                if image.size != (expected, expected) or image.mode != "RGBA":
+                    raise ValueError(f"{name}: wrong decoded size or mode")
+                if image.getchannel("A").getextrema() != (0, 255):
+                    raise ValueError(f"{name}: expected transparent corners and opaque artwork")
+    validate_ico(outputs["icon.ico"])
+    validate_icns(outputs["icon.icns"])
+    return outputs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT,
+                        help=f"asset destination (default: {OUTPUT})")
+    parser.add_argument("--check", action="store_true",
+                        help="regenerate in memory, validate, and require byte-identical checked-in assets")
+    args = parser.parse_args()
+    source = SOURCE
+    if not source.is_file():
+        parser.error(f"missing vector source: {source}")
+    outputs = generate(source)
+    if args.check:
+        expected_names = set(outputs)
+        actual_names = {p.name for p in args.output_dir.iterdir()
+                        if p.name == "icon.svg" or p.name.startswith("icon")}
+        if not expected_names.issubset(actual_names):
+            parser.error(f"missing generated assets: {sorted(expected_names - actual_names)}")
+        for name, data in outputs.items():
+            path = args.output_dir / name
+            if not path.is_file() or path.read_bytes() != data:
+                sys.stderr.write(f"not reproducible: {path}; rerun tools/generate-icons\n")
+                return 1
+        print(f"OK: {len(outputs)} icon assets reproduce exactly; ICO and ICNS validated")
+        return 0
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    for name, data in outputs.items():
+        (args.output_dir / name).write_bytes(data)
+        print(f"{args.output_dir / name} ({len(data)} bytes)")
+    print("Validated PNG dimensions, ICO directory/frames, and every ICNS chunk.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

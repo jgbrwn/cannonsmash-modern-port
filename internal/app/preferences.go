@@ -33,7 +33,7 @@ func loadPreferences(path string, disabled bool) (settings.Config, string, strin
 
 func audioOptions(p settings.Config) audio.Options {
 	return audio.Options{Enhanced: p.EnhancedAudio, Master: p.MasterVolume,
-		Effects: p.EffectsVolume, Voice: p.VoiceVolume, Music: p.MusicVolume}
+		Effects: p.EffectsVolume, Voice: p.VoiceVolume, Music: p.MusicVolume, Room: p.RoomVolume}
 }
 
 func (g *Game) preferences() settings.Config {
@@ -46,7 +46,7 @@ func (g *Game) preferences() settings.Config {
 		Fullscreen:    g.fullscreen,
 		EnhancedAudio: opts.Enhanced, MasterVolume: opts.Master,
 		EffectsVolume: opts.Effects, VoiceVolume: opts.Voice,
-		MusicVolume: opts.Music,
+		MusicVolume: opts.Music, RoomVolume: opts.Room,
 	}
 }
 

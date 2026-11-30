@@ -109,10 +109,11 @@ func TestMixerLoadsEmbeddedBanksAndMixesBuses(t *testing.T) {
 	if dev.master[len(dev.master)-1] != .4 {
 		t.Fatal("master bus not applied")
 	}
-	for id, volume := range dev.musicVolumes {
-		if volume != 0 {
-			t.Fatalf("music bus %d = %v", id, volume)
-		}
+	if dev.musicVolumes[b.music.FrameCount] != 0 {
+		t.Fatalf("music bus = %v, want zero", dev.musicVolumes[b.music.FrameCount])
+	}
+	if dev.musicVolumes[b.room.FrameCount] != float32(opts.Room)/100*roomGain {
+		t.Fatalf("independent room bus = %v", dev.musicVolumes[b.room.FrameCount])
 	}
 }
 
@@ -227,4 +228,64 @@ func TestMixerFailedDeviceIsQuietAndCloseSafe(t *testing.T) {
 	if len(dev.plays) != 0 || strings.Join(dev.paths, ",") != "" {
 		t.Fatal("failed device attempted audio")
 	}
+}
+
+func TestMixerUnavailableCanBeRetriedExplicitly(t *testing.T) {
+	dev := newFakeDevice()
+	dev.ready = false
+	b := newWithDevice(true, DefaultOptions(), dev)
+	if b.Available() || b.Enabled() {
+		t.Fatal("failed device reported available")
+	}
+	b.Update()
+	if dev.init != true {
+		t.Fatal("initial device initialization was not attempted")
+	}
+	dev.ready = true
+	if !b.Toggle() || !b.Available() || !b.Enabled() {
+		t.Fatal("explicit sound action did not recover device")
+	}
+	if len(dev.musicPlaying) != 2 || len(b.sounds) != len(originalNames) {
+		t.Fatalf("retry did not load complete bank: sounds=%d streams=%d", len(b.sounds), len(dev.musicPlaying))
+	}
+	b.Close()
+}
+
+func TestMixerMusicAndRoomHaveIndependentAudibleGain(t *testing.T) {
+	dev := newFakeDevice()
+	opts := DefaultOptions()
+	b := newWithDevice(true, opts, dev)
+	defer b.Close()
+	if got := dev.musicVolumes[b.music.FrameCount]; got != float32(opts.Music)/100*musicGain {
+		t.Fatalf("music gain=%v", got)
+	}
+	if got := dev.musicVolumes[b.room.FrameCount]; got != float32(opts.Room)/100*roomGain {
+		t.Fatalf("room gain=%v", got)
+	}
+	opts.Music = 0
+	opts.Room = 40
+	b.Configure(opts)
+	if dev.musicVolumes[b.music.FrameCount] != 0 || dev.musicVolumes[b.room.FrameCount] != .4 {
+		t.Fatal("music/room controls are not independent")
+	}
+	// The complete stereo gain, including raylib centered pan, remains below
+	// unity even at both visible volume maxima.
+	if musicGain*.5 >= 1 || roomGain*.5 >= 1 {
+		t.Fatal("music/room gain budget lacks headroom")
+	}
+}
+
+func TestFailedAudioRetryPreservesMutePreference(t *testing.T) {
+	dev := newFakeDevice()
+	dev.ready = false
+	b := newWithDevice(true, DefaultOptions(), dev)
+	b.muted = true
+	if b.Toggle() || !b.Muted() || b.Available() {
+		t.Fatal("failed retry discarded mute preference or reported audio")
+	}
+	dev.ready = true
+	if !b.Toggle() || b.Muted() || !b.Available() {
+		t.Fatal("successful retry did not unmute and restore device")
+	}
+	b.Close()
 }

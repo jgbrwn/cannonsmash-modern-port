@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CannonSmash Modern brand icon.
+  Original vector artwork authored for CannonSmash Modern in 2026.
+  Copyright (C) 2026 CannonSmash Modern contributors.
+  SPDX-License-Identifier: GPL-2.0-or-later
+
+  This is deliberately simple geometry, not a traced or generated image.
+  tools/generate-icons rasterizes these same shapes without an SVG dependency.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
+     viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">CannonSmash Modern</title>
+  <desc id="description">A coral table-tennis paddle and cream ball above a mint net, in a rounded ink-blue square.</desc>
+  <defs>
+    <linearGradient id="backdrop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#142c35"/>
+      <stop offset="1" stop-color="#080f14"/>
+    </linearGradient>
+    <linearGradient id="paddle" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#f47b68"/>
+      <stop offset="1" stop-color="#d94f43"/>
+    </linearGradient>
+    <linearGradient id="table" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b8293"/>
+      <stop offset="1" stop-color="#1c5265"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 48-unit clear margin and a broad corner radius remain distinct in Dock/taskbar grids. -->
+  <rect x="48" y="48" width="928" height="928" rx="208" fill="url(#backdrop)"/>
+  <path d="M112 674V278c0-80 66-146 146-146h508c80 0 146 66 146 146v116"
+        fill="none" stroke="#244651" stroke-width="18" stroke-linecap="round" opacity=".7"/>
+
+  <!-- A foreshortened blue table gives the net an unmistakable court context. -->
+  <path d="M180 633 337 492h478L650 752H180Z" fill="url(#table)"/>
+  <path d="m204 699 122-164h456L659 716H204Z"
+        fill="none" stroke="#c8ddd6" stroke-width="16" stroke-linejoin="round"/>
+  <path d="m553 535-72 181" fill="none" stroke="#8ebbb4" stroke-width="10"/>
+
+  <!-- Short handle and circular rubber face: no small marks to clog a 16px icon. -->
+  <path d="m370 585 119-148c17-21 48-25 69-8l20 16c22 18 25 50 7 71L445 674Z"
+        fill="#9a642f" stroke="#080f14" stroke-width="24" stroke-linejoin="round"/>
+  <path d="m394 588 111-137c9-11 25-13 36-4l15 12c11 9 13 25 4 36l-127 154Z"
+        fill="#f9c15b"/>
+  <circle cx="394" cy="459" r="218" fill="#080f14"/>
+  <circle cx="394" cy="449" r="198" fill="url(#paddle)"/>
+  <path d="M266 335c43-58 128-82 196-55" fill="none" stroke="#ffad91"
+        stroke-width="25" stroke-linecap="round" opacity=".7"/>
+  <path d="M257 541c58 88 179 116 272 55" fill="none" stroke="#bd403b"
+        stroke-width="20" stroke-linecap="round" opacity=".65"/>
+
+  <!-- Two sturdy net cords and three mesh openings survive aggressive downsampling. -->
+  <path d="M158 682h710v111H158Z" fill="#0d2028" opacity=".96"/>
+  <g fill="none" stroke="#5ee3b5" stroke-width="15" opacity=".72">
+    <path d="M275 690v94M400 690v94M525 690v94M650 690v94M775 690v94"/>
+    <path d="M170 737h686"/>
+  </g>
+  <path d="M151 679h724" fill="none" stroke="#e8f0eb" stroke-width="29" stroke-linecap="round"/>
+  <path d="M164 671v139M862 671v139" fill="none" stroke="#f9c15b"
+        stroke-width="28" stroke-linecap="round"/>
+
+  <!-- One flat, high-contrast ball and a single accent glint. -->
+  <circle cx="718" cy="334" r="102" fill="#080f14"/>
+  <circle cx="710" cy="322" r="88" fill="#fff4cf"/>
+  <path d="M679 272c20-15 48-18 70-8" fill="none" stroke="#fff"
+        stroke-width="16" stroke-linecap="round" opacity=".85"/>
+  <path d="m789 221 54-54M817 280h74" fill="none" stroke="#f9c15b"
+        stroke-width="20" stroke-linecap="round"/>
+</svg>

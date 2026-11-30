@@ -10,13 +10,21 @@ import (
 
 // Options controls presentation only. Volumes are linear UI percentages.
 type Options struct {
-	Enhanced                      bool
-	Master, Effects, Voice, Music int
+	Enhanced                            bool
+	Master, Effects, Voice, Music, Room int
 }
 
 func DefaultOptions() Options {
-	return Options{Enhanced: true, Master: 70, Effects: 85, Voice: 90, Music: 30}
+	return Options{Enhanced: true, Master: 70, Effects: 85, Voice: 90, Music: 60, Room: 30}
 }
+
+const (
+	// raylib's centered stereo pan law contributes 0.5 per channel. A modest
+	// explicit compensation restores a useful background level without the old
+	// hidden 0.65 trim. Even 100% Music/Master leaves sample headroom.
+	musicGain = 1.6
+	roomGain  = 1.0
+)
 
 // Hit describes the already-computed simulation event. It never changes play.
 type Hit struct {
@@ -33,6 +41,7 @@ type effectVoice struct {
 
 type Bank struct {
 	device          device
+	canInitialize   bool
 	enabled         bool // OS device and sounds available; independent of mute
 	muted           bool
 	opts            Options
@@ -66,17 +75,29 @@ func NewWithOptions(opts Options) *Bank {
 
 func newWithDevice(enabled bool, opts Options, dev device) *Bank {
 	opts = clampOptions(opts)
-	b := &Bank{device: dev, enabled: enabled, muted: !enabled, opts: opts,
+	b := &Bank{device: dev, canInitialize: enabled, enabled: enabled, muted: !enabled, opts: opts,
 		sounds: make(map[string]rl.Sound), modern: make(map[string]rl.Sound),
 		aliases: make(map[string][]effectVoice), cursor: make(map[string]int)}
 	if !enabled {
 		return b
 	}
+	b.initialize()
+	return b
+}
+
+// initialize (re)opens the device and loads banks. It is called at startup and
+// when the user explicitly retries after an audio-device failure.
+func (b *Bank) initialize() {
+	if !b.canInitialize || b.closed {
+		return
+	}
+	dev := b.device
 	dev.InitAudio()
 	if !dev.AudioReady() {
 		b.enabled = false
-		return b
+		return
 	}
+	b.enabled = true
 	for _, name := range originalNames {
 		if sound, ok := dev.LoadSound("wav/" + name + ".wav"); ok {
 			b.sounds[name] = sound
@@ -103,7 +124,6 @@ func newWithDevice(enabled bool, opts Options, dev device) *Bank {
 	}
 	b.loadAmbience()
 	b.applyVolumes()
-	return b
 }
 
 func (b *Bank) makeAliases(name string, base rl.Sound, modern bool) {
@@ -119,7 +139,7 @@ func (b *Bank) makeAliases(name string, base rl.Sound, modern bool) {
 }
 
 func clampOptions(opts Options) Options {
-	for _, v := range []*int{&opts.Master, &opts.Effects, &opts.Voice, &opts.Music} {
+	for _, v := range []*int{&opts.Master, &opts.Effects, &opts.Voice, &opts.Music, &opts.Room} {
 		*v = max(0, min(100, *v))
 	}
 	return opts
@@ -202,10 +222,12 @@ func (b *Bank) Close() {
 	}
 	if b.enabled {
 		b.device.CloseAudio()
+		b.enabled = false
 	}
 }
 
 func (b *Bank) Enabled() bool    { return b.enabled && !b.muted }
+func (b *Bank) Available() bool  { return b.enabled }
 func (b *Bank) Muted() bool      { return b.muted }
 func (b *Bank) Enhanced() bool   { return b.opts.Enhanced }
 func (b *Bank) Options() Options { return b.opts }
@@ -222,15 +244,16 @@ func (b *Bank) applyVolumes() {
 		return
 	}
 	b.device.SetMasterVolume(b.masterVolume())
-	musicVolume := float32(0)
+	musicVolume, roomVolume := float32(0), float32(0)
 	if b.opts.Enhanced {
-		musicVolume = float32(b.opts.Music) / 100 * .65
+		musicVolume = float32(b.opts.Music) / 100 * musicGain
+		roomVolume = float32(b.opts.Room) / 100 * roomGain
 	}
 	if b.musicOK {
 		b.device.SetMusicVolume(b.music, musicVolume)
 	}
 	if b.roomOK {
-		b.device.SetMusicVolume(b.room, musicVolume*.28)
+		b.device.SetMusicVolume(b.room, roomVolume)
 	}
 }
 
@@ -240,6 +263,17 @@ func (b *Bank) SetMuted(muted bool) {
 }
 
 func (b *Bank) Toggle() bool {
+	if !b.enabled {
+		// An explicit user action can recover a device that failed at startup
+		// or became available later. Never retry automatically every frame.
+		wasMuted := b.muted
+		b.muted = false // successful initialization must start unmuted
+		b.initialize()
+		if !b.enabled {
+			b.muted = wasMuted // a failed retry must not discard preference
+		}
+		return b.Enabled()
+	}
 	b.SetMuted(!b.muted)
 	return b.Enabled()
 }

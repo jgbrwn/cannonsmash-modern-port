@@ -91,7 +91,7 @@ func TestAudioOptionsRoundTripAndOptionEditing(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _, warning := loadPreferences(path, false)
-	if warning != "" || audioOptions(got) != (audio.Options{Enhanced: false, Master: 60, Effects: 75, Voice: 80, Music: 20}) {
+	if warning != "" || audioOptions(got) != (audio.Options{Enhanced: false, Master: 60, Effects: 75, Voice: 80, Music: 20, Room: 30}) {
 		t.Fatalf("audio settings not preserved: %+v %q", got, warning)
 	}
 	sound := audio.New(false)
@@ -102,8 +102,9 @@ func TestAudioOptionsRoundTripAndOptionEditing(t *testing.T) {
 	g.adjustOption(4, 1)
 	g.adjustOption(5, 1)
 	g.adjustOption(6, -1)
+	g.adjustOption(7, -1)
 	opts := g.sound.Options()
-	if !opts.Enhanced || opts.Master != 50 || opts.Effects != 85 || opts.Voice != 90 || opts.Music != 10 {
+	if !opts.Enhanced || opts.Master != 50 || opts.Effects != 85 || opts.Voice != 90 || opts.Music != 10 || opts.Room != 20 {
 		t.Fatalf("option edits not reflected in mixer: %+v", opts)
 	}
 	stored, err := settings.Load(path)
@@ -158,5 +159,32 @@ func TestClassicIsDefaultButSavedRulesetIsSticky(t *testing.T) {
 	roundTrip, err := settings.Load(path)
 	if err != nil || roundTrip.Ruleset != sim.Ruleset07 {
 		t.Fatalf("restart changed explicit 0.7 selection: %+v %v", roundTrip, err)
+	}
+}
+
+func TestHelpItemsHaveRealActions(t *testing.T) {
+	g := &Game{sound: audio.New(false), setup: defaultMatchSetup(), camera: 2}
+	if len(g.helpItems()) != 7 {
+		t.Fatal("help items missing")
+	}
+	for row, page := range map[int]int{2: 1, 3: 2, 5: 3} {
+		g.helpPage = 0
+		g.activateHelp(row)
+		if g.helpPage != page {
+			t.Fatalf("help row %d opened page %d, want %d", row, g.helpPage, page)
+		}
+	}
+	g.helpPage = 0
+	g.activateHelp(4)
+	if g.camera != 0 || g.helpNotice == "" {
+		t.Fatalf("camera help action did not apply: camera=%d notice=%q", g.camera, g.helpNotice)
+	}
+	for _, row := range []int{0, 1} {
+		g.screen = helpScreen
+		g.demo = true
+		g.activateHelp(row)
+		if g.screen != playScreen || g.demo || g.match == nil {
+			t.Fatalf("guided help row %d did not start normal play", row)
+		}
 	}
 }
