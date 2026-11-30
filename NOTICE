@@ -10,15 +10,9 @@ The original and this derivative are licensed under GNU GPL version 2 or
 (at your option) any later version. See LICENSE. Original game assets are
 retained under the same distribution terms; see docs/PROVENANCE.md.
 
-The original credits identify:
-  Kanna Yoshihiro - main programmer
-  Naoki Miyazaki - PenDrive motion
-  Satoshi Yoshioka - Shakehand Cut motion
-  Yosuke Matsumura - sound
-  Kanna Yoshihiro - model and program
-  Akira Inoue - English translation
-  Christian Thumer - French translation and sound
-  Miguel Santana - Portuguese translation and sound
+The pinned original source and its copyright headers identify Kanna Yoshihiro
+and contributors. The complete upstream CREDITS list is preserved without
+assigning unverified roles to individual contributors.
 
 The complete upstream CREDITS list, including Dan's player-model prototype,
 Hideaki Tanabe's opening music and other contributors, is included as
