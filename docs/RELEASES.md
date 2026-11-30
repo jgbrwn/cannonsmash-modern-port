@@ -30,8 +30,16 @@ libraries; LOW quality is available in Options.
 
 ## Published preview
 
+[v0.1.0-preview.3](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.3)
+is the current native preview candidate. It adds native application icons,
+functional How to Play actions, audible/retryable music controls, small-window
+menu paging, and source-faithful mouse/input timing corrections for both
+rulesets. Native Windows/macOS CI passed full tests and packaging; the Windows
+PE was independently checked for seven icon images and a group icon. Windows
+DPI/mouse feel and physical audio listening still need your desktop feedback.
+
 [v0.1.0-preview.2](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.2)
-is the latest public native preview. It makes 0.6.6 Classic the
+was the previous public native preview. It makes 0.6.6 Classic the
 sticky desktop default, retains the selectable 0.7 snapshot, and adds the
 cursor/fullscreen/first-person improvements, enhanced audio and refreshed
 public documentation. Its Windows x64, macOS arm64, Linux x64
@@ -42,6 +50,9 @@ passed full tests, native-format checks and archive byte-comparison; physical
 Windows/macOS graphics, mouse and audio playtesting remains outstanding.
 
 ## Release history
+
+- `v0.1.0-preview.3`: native icons, actionable help, responsive input-path
+  fixes, audible independent music/room controls, audio retry and compact menus.
 
 - `v0.1.0-preview.2`: default 0.6.6 Classic compatibility preview, selectable
   0.7 snapshot, sticky ruleset, desktop UX and current docs/screenshots.

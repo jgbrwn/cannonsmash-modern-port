@@ -235,6 +235,15 @@ Known scope and next work are tracked in the [public roadmap](ROADMAP.md):
 - Native desktop graphics/audio feedback and packaging improvements.
 - LAN/internet multiplayer later, behind the existing simulation/input boundary.
 
+## Latest native preview
+
+Download **v0.1.0-preview.3** from [GitHub Releases](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.3)
+for Windows x64, macOS Apple Silicon (macOS 13+) or Linux x64. This preview
+adds native icons, working interactive help, improved music controls and
+source-faithful input timing. Verify downloads with the published SHA256SUMS.
+Windows DPI/mouse feel and physical audio listening remain important user
+test targets; native CI is not a substitute for interactive desktop testing.
+
 Read [original physics](docs/ORIGINAL-PHYSICS.md),
 [original assets](docs/ORIGINAL-ASSETS.md),
 [Classic audit](docs/CLASSIC-066.md) and
