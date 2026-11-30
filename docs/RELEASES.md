@@ -31,7 +31,10 @@ libraries; LOW quality is available in Options.
 ## Published preview
 
 [v0.1.0-preview.3](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.3)
-is the current native preview candidate. It adds native application icons,
+is the latest verified public native preview. All three native CI jobs
+passed (after retrying a GitHub macOS queue timeout), and the downloaded
+Windows/macOS/Linux/source archives match the combined SHA-256 manifest.
+The published Linux binary passed an isolated OpenGL launch test. It adds native application icons,
 functional How to Play actions, audible/retryable music controls, small-window
 menu paging, and source-faithful mouse/input timing corrections for both
 rulesets. Native Windows/macOS CI passed full tests and packaging; the Windows

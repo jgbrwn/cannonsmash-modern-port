@@ -38,6 +38,9 @@ not repeatedly lose sight of its original goals.
       Preview 2 adds the default Classic compatibility preview and desktop UX.
       Published assets were downloaded and verified; the extracted Linux
       binary also passed an isolated OpenGL launch test.
+- [x] Publish and verify [v0.1.0-preview.3](https://github.com/jgbrwn/cannonsmash-modern-port/releases/tag/v0.1.0-preview.3):
+      native icons, actionable help, input/audio polish and compact menus.
+      Archives match SHA-256; published Linux binary passed isolated OpenGL.
 - [ ] Test the actual Windows/macOS archives interactively, record OS/GPU/audio
       results and fix native integration defects.
 - [x] Hide the cursor only during focused play; restore it in menus/pause.
