@@ -35,6 +35,7 @@ type Game struct {
 	paused          bool
 	debug           bool
 	showTrail       bool
+	originalModel   bool
 	trail           []render.Vec3
 	accumulator     float64
 	last            time.Time
@@ -78,7 +79,7 @@ func Run() error {
 	rl.SetWindowMinSize(640, 400)
 	rl.SetExitKey(0)
 	rl.SetTargetFPS(int32(f.fps))
-	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute), quality: 1, showTrail: true, last: time.Now(), flags: f, demo: *demo, autoExit: *exit, shotPath: *shot}
+	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute), quality: 1, showTrail: true, originalModel: true, last: time.Now(), flags: f, demo: *demo, autoExit: *exit, shotPath: *shot}
 	defer g.scene.Close()
 	defer g.hud.Close()
 	defer g.sound.Close()
@@ -94,7 +95,9 @@ func Run() error {
 func (g *Game) newMatch() {
 	cfg := sim.DefaultConfig()
 	cfg.Level, cfg.Points, cfg.Seed = g.level, 11, 42
-	cfg.WindowWidth, cfg.WindowHeight = rl.GetScreenWidth(), rl.GetScreenHeight()
+	// Keep the original 800x600 input space on every display. Scaling window
+	// coordinates here preserves the original absolute-mouse sensitivity.
+	cfg.WindowWidth, cfg.WindowHeight = 800, 600
 	g.match = sim.NewMatch(cfg)
 	g.trail = g.trail[:0]
 	g.accumulator = 0
@@ -150,6 +153,9 @@ func (g *Game) globalInput() {
 	}
 	if rl.IsKeyPressed(rl.KeyT) {
 		g.showTrail = !g.showTrail
+	}
+	if rl.IsKeyPressed(rl.KeyF4) {
+		g.originalModel = !g.originalModel
 	}
 	if rl.IsKeyPressed(rl.KeyF3) {
 		name := fmt.Sprintf("csmash-%d.png", time.Now().Unix())
@@ -238,7 +244,7 @@ func (g *Game) updatePlay(dt float64) {
 		return
 	}
 	mouse := rl.GetMousePosition()
-	g.input.MouseX, g.input.MouseY = float64(mouse.X), float64(mouse.Y)
+	g.input.MouseX, g.input.MouseY = mapMouse(float64(mouse.X), float64(mouse.Y), rl.GetScreenWidth(), rl.GetScreenHeight())
 	g.input.TargetKey = targetKey()
 	g.input.Swing1 = rl.IsMouseButtonDown(rl.MouseButtonLeft)
 	g.input.Swing2 = rl.IsMouseButtonDown(rl.MouseButtonMiddle)
@@ -254,6 +260,11 @@ func (g *Game) updatePlay(dt float64) {
 		g.accumulator -= sim.Tick
 		steps++
 		g.consumeEvents(g.match.Snapshot())
+		if !g.demo {
+			x, y := recenterMouse(g.input.MouseX, g.input.MouseY)
+			g.input.MouseX, g.input.MouseY = x, y
+			rl.SetMousePosition(int(x*float64(rl.GetScreenWidth())/800), int(y*float64(rl.GetScreenHeight())/600))
+		}
 	}
 	g.messageTime -= dt
 	g.impact = math.Max(0, g.impact-dt*3.5)
@@ -263,7 +274,7 @@ func (g *Game) demoInput() {
 	// Demo is a launch smoke-test, not an aim-assist gameplay mode. Serve and
 	// swing at the same cadence for several seconds to exercise every state.
 	s := g.match.Snapshot()
-	g.input.MouseX, g.input.MouseY = float64(rl.GetScreenWidth())/2, float64(rl.GetScreenHeight())*.46
+	g.input.MouseX, g.input.MouseY = 400, 276
 	g.input.Swing1 = s.Ball.Status == 3 && s.Human.Swing >= 9 && s.Human.Swing <= 11
 	g.input.Swing3 = s.Ball.Status == 8 && s.Service > 0 && s.Human.Swing == 0
 }
@@ -362,7 +373,7 @@ func (g *Game) updateTrail(s sim.Snapshot) {
 }
 
 func (g *Game) frame(s sim.Snapshot) render.Frame {
-	return render.Frame{Ball: render.Vec3(s.Ball.X), BallStatus: s.Ball.Status, BallSpin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Target: render.Vec3{X: s.Human.Target.X, Y: s.Human.Target.Y, Z: sim.TableHeight}, Players: [2]render.PlayerView{playerFrame(s.Human), playerFrame(s.CPU)}, Time: g.elapsed, Trail: g.trail, ShowTrail: g.showTrail, ShowTarget: g.screen == playScreen && !g.paused && !s.GameOver, CameraMode: g.camera, Quality: g.quality, Impact: g.impact}
+	return render.Frame{Ball: render.Vec3(s.Ball.X), BallStatus: s.Ball.Status, BallSpin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Target: render.Vec3{X: s.Human.Target.X, Y: s.Human.Target.Y, Z: sim.TableHeight}, Players: [2]render.PlayerView{playerFrame(s.Human), playerFrame(s.CPU)}, Time: g.elapsed, Trail: g.trail, ShowTrail: g.showTrail, ShowTarget: g.screen == playScreen && !g.paused && !s.GameOver, CameraMode: g.camera, Quality: g.quality, Impact: g.impact, OriginalModel: g.originalModel, PlayerStates: [2]sim.PlayerState{s.Human, s.CPU}}
 }
 
 func playerFrame(p sim.PlayerState) render.PlayerView {

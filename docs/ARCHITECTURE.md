@@ -14,7 +14,7 @@ The host samples held controls, accumulates wall time, invokes fixed steps and r
 4. Physics, solver, input, CPU and deterministic replay tests plus real OpenGL smoke runs.
 5. Original DAT/affine/quaternion loader integration.
 
-Temporary procedural players are presentation placeholders only. They do not participate in collision detection; original hit rules remain entirely in `sim`.
+Procedural modern players and original animated models are both presentation only. They do not participate in collision detection; original hit rules remain entirely in `sim`.
 
 ## Next milestones
 

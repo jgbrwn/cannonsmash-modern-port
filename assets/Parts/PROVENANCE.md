@@ -1,0 +1,122 @@
+# Original player assets — provenance
+
+These runtime files were copied **verbatim** from `reference/cannonsmash-original/csmash/Parts/` in the source snapshot audited by `reference/ASSETS-AUDIT.md`.
+
+- Upstream: https://github.com/nan/cannonsmash
+- Snapshot commit: `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (2008-03-26)
+- Origin project: CannonSmash / csmash 0.7.0; copyright Kanna Yoshihiro and contributors.
+- License: GNU GPL version 2 or (where the upstream grant permits) any later version. See repository `LICENSE`; this is not a separate permissive asset license.
+- Local changes: none to DAT/affine/quaternion bytes. Only the required normal-player runtime subset was copied. The 190 unused per-part affine tracks, 4 unused joint DATs, and other legacy/conversion files were intentionally omitted.
+
+## Included runtime set
+
+- `model/`: 20 meshes actually loaded by `partsmotion::loadmodel`.
+- Eight motion directories: one `*-center.affine` plus eight `*.quaternion` tracks each (50 frames per track).
+- Total: 20 DAT + 8 affine + 64 quaternion = 92 original binary-identical text files.
+
+The alternate `CHIYO`/`body.txt` path and missing serve-only `FSpeck`, `FSside1`, `FSside2` directories are not part of this bundle. Serve types deliberately use the normal/forehand fallback documented in `internal/original/README.md`.
+
+## SHA-256 manifest
+
+Paths are relative to `assets/Parts`. Regenerate only when intentionally updating the upstream snapshot.
+
+```text
+8bfcbbbd4a258c490c528f19a2c8380a6389033b7659c3d4365c6d5ecd2de4a1  Bcut/Bcut-Lelbow.quaternion
+e976991e99bc830f973b10e8e003931c437765c0f6f85cc958bebde403d14dc9  Bcut/Bcut-Lshoulder.quaternion
+ed9c15fb001a7fa737259ece32cbddaec3ef6615a455d5db4f03d96f4555c2f0  Bcut/Bcut-Relbow.quaternion
+59ed764dad78004bad315f6565ddd7599c00af0906a39e8abc8e06e8b05c440e  Bcut/Bcut-Rhand.quaternion
+8f1eb3f652d31ae35953d9119a7ee1cd344f4bf7c89f98f6c16fb7faede36175  Bcut/Bcut-Rshoulder.quaternion
+964e5dd730dd0eca094eb242e5e582a3827a15172558b4cadef8f4aefdaf4aa4  Bcut/Bcut-center.affine
+abe5a3ba09c937e7b6f20853dfb387966a464a440fb4a9b2360808fe944d04df  Bcut/Bcut-chest.quaternion
+18f2a4bec306bfbb8465d37e9457a14b6826e1b53dc2cedde97ae8b01b8e6e68  Bcut/Bcut-head.quaternion
+0566cffd47de060b8f8ff93211a6291ca8c1448d83afc13db6116872ca25d840  Bcut/Bcut-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Bnormal/Bnormal-Lelbow.quaternion
+5bc0097e6afa0d93e4b082ed3506b5e91bdafd64dc43581b85b567606135e7b7  Bnormal/Bnormal-Lshoulder.quaternion
+0b577aafbc07eb178927c57b05d773c9786213026287f82c1ea69276981bef83  Bnormal/Bnormal-Relbow.quaternion
+fb44ebcbf25de911f5bf0216fb6698919c5ae240602b0d7616a6e5ea29983166  Bnormal/Bnormal-Rhand.quaternion
+222e51cb8d937a1b66e587836f6e583e05034de19404a5b4fd1c8b127c20c7d5  Bnormal/Bnormal-Rshoulder.quaternion
+669ac0d2579d4099fb08291059b261b525e39f11753a6037b1dc592960dcc108  Bnormal/Bnormal-center.affine
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Bnormal/Bnormal-chest.quaternion
+6b51dcfd1a9bfde67e9cbbde9d7d3907d029b3410b05e49484b589d39be1b8e1  Bnormal/Bnormal-head.quaternion
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Bnormal/Bnormal-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Bpeck/Bpeck-Lelbow.quaternion
+9d028270f58316d5d7296cf793d52e45ea10516596f30b2776f0a349bac64b75  Bpeck/Bpeck-Lshoulder.quaternion
+f3db2051b79be5359ac99fb7c4446851a77fbe1e32d67078796f2ea7dbea47c0  Bpeck/Bpeck-Relbow.quaternion
+b9c64c148110d51db56bc47cc7fb4ef9a8b2a63712d745f76e3c898c540b342b  Bpeck/Bpeck-Rhand.quaternion
+bf489c00ab9d9ef19b9e0f7cb879e987756caecd449d4038f58884734da72526  Bpeck/Bpeck-Rshoulder.quaternion
+669ac0d2579d4099fb08291059b261b525e39f11753a6037b1dc592960dcc108  Bpeck/Bpeck-center.affine
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Bpeck/Bpeck-chest.quaternion
+6b51dcfd1a9bfde67e9cbbde9d7d3907d029b3410b05e49484b589d39be1b8e1  Bpeck/Bpeck-head.quaternion
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Bpeck/Bpeck-hip.quaternion
+cb83e1e61d4f48b7bec10f60832fdc837f4b0078d88eee13b805a13ba138a2d3  Fcut/Fcut-Lelbow.quaternion
+61e96c11fa03d8dd01ae01f8a1b826aa8cca6249917869c3533c2ae357917a36  Fcut/Fcut-Lshoulder.quaternion
+e9712b721060926225695d816a3fd81b0896f102c23a9a7c835d7c0c885b3c65  Fcut/Fcut-Relbow.quaternion
+4f6d12aa1e2f4d6fc12f00ee8ce2f13d25b67f6eacbad18656a1372f0a88ecc2  Fcut/Fcut-Rhand.quaternion
+5c7e3d508536496e015301375bdb63092a5b1e8b4542905ca83e0a6e859c2f8c  Fcut/Fcut-Rshoulder.quaternion
+86737a3c1428d27076c0f6becaf76a5928ffb0d79f1982ec6aac87b15590906c  Fcut/Fcut-center.affine
+977c5b91e7c04c53676495c664c1beb21ce520030543e505ee26a4d5855453c9  Fcut/Fcut-chest.quaternion
+2fb629879f7f0bd6b3c57d61043f90190aecf08f21c61d03ca62e2b28f7d7819  Fcut/Fcut-head.quaternion
+c85d0eb447c3137ab45adb8a3174b49274e3aead4d3053898f2e53958b72ebd6  Fcut/Fcut-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Fdrive/Fdrive-Lelbow.quaternion
+de0c226c9e706011fc8e567d7840c7f857f0d444f3b8c785a4829d02a609bcd6  Fdrive/Fdrive-Lshoulder.quaternion
+0afb9b888482893dab3caf768586d86c74aebdaf401b43714a4d9fcad22ba8e0  Fdrive/Fdrive-Relbow.quaternion
+c2849cf8d0c8c5ee96a7454d7a760e515777195e6646b852a68c9bab591e3c6b  Fdrive/Fdrive-Rhand.quaternion
+2006598baabdee4bcac753d9c0f7f07c5b1d43a0f0f888a9602c1c1a8de9ba89  Fdrive/Fdrive-Rshoulder.quaternion
+6978579cfba2af0c822089a32c1ba9b4d12363add1c72e1bce605f5d6cfc07da  Fdrive/Fdrive-center.affine
+58c1cae884faec2f829f5d953aab2bfed3547388c883f730eb8a43e5b2c56a53  Fdrive/Fdrive-chest.quaternion
+85636d4a8ba67e7f209b3df6a3abdc1cc7350cfa0ee07773d376e8786c9ff91c  Fdrive/Fdrive-head.quaternion
+18836a42f4e1785353c1094c0ced92fda319a199cfa21c0d07f5cf029323ac60  Fdrive/Fdrive-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Fnormal/Fnormal-Lelbow.quaternion
+2d8628eb33263a6d9ea75ddb1dec3d6e7faf108f5954d534f2b9284eb3897648  Fnormal/Fnormal-Lshoulder.quaternion
+3b1b78666619d5e3236f2d5be9883d92314ee60c25b68764f43f43a95fe543f9  Fnormal/Fnormal-Relbow.quaternion
+fa7d0f1862a908a80baeac1b8556c0fddcf0e754d24dbc5e81525f3404b7b0f0  Fnormal/Fnormal-Rhand.quaternion
+9420a976db32b188a69650146e242b6ba9213fdb0f23f466f5e5099efa70d891  Fnormal/Fnormal-Rshoulder.quaternion
+669ac0d2579d4099fb08291059b261b525e39f11753a6037b1dc592960dcc108  Fnormal/Fnormal-center.affine
+3d004b830149e1b0ad701bd1f9b06afd5fae67410b89e35d87533f189360138c  Fnormal/Fnormal-chest.quaternion
+7c1f07601c0724f0f34ba46e318b07873f5b3cfc6f0d1faf143ecfe7bb8354e7  Fnormal/Fnormal-head.quaternion
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Fnormal/Fnormal-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Fpeck/Fpeck-Lelbow.quaternion
+2d8628eb33263a6d9ea75ddb1dec3d6e7faf108f5954d534f2b9284eb3897648  Fpeck/Fpeck-Lshoulder.quaternion
+08fe91ce8853825e1ce69025fdd17dd2e9369895360059cca96d85a7573f4889  Fpeck/Fpeck-Relbow.quaternion
+c91321a41c8f718994bc6503b75a81cf64a91ad5bf6def5a7e5e99aaf17e6053  Fpeck/Fpeck-Rhand.quaternion
+8f799d980a4784565bcdb4ce1edcb8e2b491c185ae9f5888d0f47e3dde9548c7  Fpeck/Fpeck-Rshoulder.quaternion
+669ac0d2579d4099fb08291059b261b525e39f11753a6037b1dc592960dcc108  Fpeck/Fpeck-center.affine
+94f50dcde3bd2ebc7dca06d69af96db50b10dd3af0782aa3380d0ed718093cf3  Fpeck/Fpeck-chest.quaternion
+8eb23721aa15cbe6beaa8564d095e3e5020a0b6c9d51de5f81473ef1bfbe6384  Fpeck/Fpeck-head.quaternion
+d55dbcf06755626772c529d870503281c157f147a5a5fbd3f9091e3b02902ffc  Fpeck/Fpeck-hip.quaternion
+835d4b7ed2a6cc1c4363e7fb16f27cdc672de308c70f3a2f467666a051d375c4  Fsmash/Fsmash-Lelbow.quaternion
+afea45ceb4591ecc148b91b433b415b57cc67911bcfc766cf511da4a7af37453  Fsmash/Fsmash-Lshoulder.quaternion
+a9f41138ea5d7f7021af56086e20f29e5885dd39e21e4619443ae058f0bd1e4a  Fsmash/Fsmash-Relbow.quaternion
+291269859b07362e6d88bb00ac4da3dbca21418ab321ba7e01a8c1ff5da1a077  Fsmash/Fsmash-Rhand.quaternion
+ff007aac2887653397aae3edda21d5181ff730251544e01a990d70a712468818  Fsmash/Fsmash-Rshoulder.quaternion
+388c0b6b9678a532d4fe477b6edc10c59167e87f5792360f47873eeb9d265e20  Fsmash/Fsmash-center.affine
+e0491bbf0329b0e796b740bec127afb0cdfdf8a5ec1d92d5b76f2eaa1e807bfe  Fsmash/Fsmash-chest.quaternion
+186795c90970370f8079d14c7f6f20f0e0b7a30d2111ed30f1ee2cb060004410  Fsmash/Fsmash-head.quaternion
+1aedf3631ce0102b0438cff684bffc4f069af6e983ad47d33248a3a57ab204ff  Fsmash/Fsmash-hip.quaternion
+ca40f9bea4b6f8e0c713b45e526b4d970ed33a5796f9df88bc4ad79195a85e43  model/Larm01.dat
+ecdc1a3308796e3f55773519e3255cef62e08ac54bf761864c9b4feba98030d0  model/Lelbow01.dat
+05e996226dc9baeb9795dd49b6c322dcaeef4f30aca44461b8b9ba492b0d4bf6  model/Lfoot01.dat
+368e8cf130a4cecbdb1433b0d21d6790c7d4bd6a1c160c1b181b73f1a9a88da8  model/Lforearm01.dat
+891b1e89ef316e14f971de7eda60281351793b8c415e38c11cf1949c5fbda8ec  model/Lhand01.dat
+a37e5d5bea8d13dc254243bfbdf4b8bf226e16bdb61de0d1ceaeee2bb6616181  model/Lshin01.dat
+0d3f1d82f1bf1885e0d8070512f610bb95cc8fc5c8031af9bc0b4e3d98770596  model/Lshoulder01.dat
+66e1295b7a720f824309da1146b1f09203b782ddcd979a7addd055a250f0a266  model/Lthigh01.dat
+805020806d5175d29072a5b41dd0334f9488acd75016cf2469163b53a608eb89  model/Rarm01.dat
+7e936fc98c5e1a1f79b7e97ef7c35075c77870934e61075117353b1ffe2d87a3  model/Relbow01.dat
+1a6e2104ad5d8404d3570875461ef8f25d882b3b4c71d18a2b4c9755db44bf5a  model/Rfoot01.dat
+1b4e934cc5fc537d2c5234c3b0f2cb221ba1bfc8eaf3beaa0b30803fee833e58  model/Rforearm01.dat
+55560fe37e18196b072b4158de8a3740cad3f7ed48b4e80ec222b9b008574483  model/Rhand01.dat
+7c8e1ac4f9ba49aa7488b7d95674dff3c09c17183d16836c973cddc883e16e76  model/Rshin01.dat
+c8be99e27071382a78a23430f9d8667e24259c45a83d943aea9a972da9b608de  model/Rshoulder01.dat
+da4221efdcacd2ca820c094dd2d431ab4b55046dff43a8ed5b0590ea865c55a1  model/Rthigh01.dat
+ba3f74f95e6a3283d35f12bb57c2a18ea2e24382a0cfc029681073a4c840ed25  model/chest01.dat
+252e052dbc7bb658d4b2d5d048e66073f77ca6ff0193dba14ae5210b06a782de  model/head01.dat
+d2e174b96deace9db81b666f502f725d0237bfde7ae407cacf5efc250c63727d  model/hip01.dat
+b8438cb16f9bc81cf79f2283d9a94a1dd99cd1e172e28ab51433f8524d7654d3  model/racket01.dat
+```
+
+Verify the copied bytes and manifest on Linux/macOS with:
+
+```sh
+(cd assets/Parts && sha256sum -c <(sed -n '/^[0-9a-f]\{64\}  /p' PROVENANCE.md))
+```

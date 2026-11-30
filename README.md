@@ -10,6 +10,7 @@ A lightweight, source-faithful desktop port of **CannonSmash**, written in Go wi
 - Original PenAttack swing timing, contact rules, automatic backswing and positioning assist, status/form penalties, shot error and keyboard placement.
 - Original ComPenAttack planning, prediction, movement and all four difficulty parameter sets (Easy, Normal and Hard exposed in the initial menu).
 - Original service rotation, scoring and deuce for one 11-point game.
+- Original 20-part DAT player meshes, all eight 50-frame animation clips and source-derived leg IK, with readable opaque materials by default.
 - Modern procedural court, lightweight shader, ball trail and target marker, three cameras, scalable quality controls, pause/rematch and original PCM sound effects/score calls.
 - Headless deterministic simulation tests and a virtual-display OpenGL smoke test.
 
@@ -31,8 +32,11 @@ A lightweight, source-faithful desktop port of **CannonSmash**, written in Go wi
 | `F1` | Simulation status overlay |
 | `F2` | Cycle graphics quality |
 | `F3` | Save a PNG screenshot |
+| `F4` | Toggle original animated / procedural modern players |
 | `F11` | Borderless fullscreen |
 | `M` | Mute/unmute |
+
+Mouse coordinates are converted into the original **800×600 input space at every resolution**. The pointer is also moved 1/16 toward screen center on each **100 Hz simulation tick**, exactly as in `Event::SetNextMousePointer`; this behavior is part of the original movement feel.
 
 A swing is initiated by a mouse-button **press**, not release. During service, click once to toss and again when the ball falls into the strike window. The game deliberately retains the original assisted backswing and status/form system.
 
@@ -78,7 +82,7 @@ cmd/csmash/          small executable entry point
 internal/sim/        pure Go, fixed-step original simulation; no raylib imports
 internal/app/        input sampling, fixed-step accumulator, screens, event routing
 internal/render/     modern court, camera, players, HUD; simulation Z-up → raylib Y-up
-internal/original/   original DAT/affine/quaternion asset loader (in progress)
+internal/original/   validated original DAT/affine/quaternion loader and leg IK
 internal/audio/      original WAV playback
 assets/              redistributable original assets and modern replacements
 docs/                architecture, fidelity ledger, provenance
@@ -90,7 +94,7 @@ Rendering never advances physics. The application accumulates wall time and exec
 
 The authoritative reference is `nan/cannonsmash` at commit `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (CannonSmash 0.7.0). The TypeScript remake is not used as the physics authority. Original quirks such as center-point collision tests, delayed serve swings, status-derived point attribution, and the lack of a two-point requirement in five-point mode are intentionally documented rather than silently changed.
 
-Still ahead: original animated player integration, PenDrive/ShakeCut, training/practice, smash replays, configuration persistence, embedded single-file packaging, native releases and differential captures against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
+Still ahead: visual-only predicted body-offset (`m_diff`) animation, PenDrive/ShakeCut, training/practice, smash replays, configuration persistence, native releases and differential captures against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
 
 ## License and provenance
 

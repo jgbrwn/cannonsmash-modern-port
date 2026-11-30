@@ -8,6 +8,8 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 	"github.com/jgbrwn/cannonsmash-modern-port/assets"
+	"github.com/jgbrwn/cannonsmash-modern-port/internal/original"
+	"github.com/jgbrwn/cannonsmash-modern-port/internal/sim"
 )
 
 var (
@@ -37,27 +39,30 @@ type PlayerView struct {
 }
 
 type Frame struct {
-	Ball         Vec3
-	PreviousBall Vec3
-	BallStatus   int
-	BallSpin     [2]float64
-	Target       Vec3
-	Players      [2]PlayerView
-	Time         float64
-	Trail        []Vec3
-	ShowTrail    bool
-	ShowTarget   bool
-	CameraMode   int
-	CameraOrbit  float64
-	CameraZoom   float64
-	Quality      int
-	Impact       float64
+	Ball          Vec3
+	PreviousBall  Vec3
+	BallStatus    int
+	BallSpin      [2]float64
+	Target        Vec3
+	Players       [2]PlayerView
+	Time          float64
+	Trail         []Vec3
+	ShowTrail     bool
+	ShowTarget    bool
+	CameraMode    int
+	CameraOrbit   float64
+	CameraZoom    float64
+	Quality       int
+	Impact        float64
+	OriginalModel bool
+	PlayerStates  [2]sim.PlayerState
 }
 
 type Scene struct {
-	camera  rl.Camera3D
-	shader  rl.Shader
-	enabled bool
+	camera   rl.Camera3D
+	shader   rl.Shader
+	enabled  bool
+	original *original.PlayerRenderer
 }
 
 func NewScene() *Scene {
@@ -70,10 +75,19 @@ func NewScene() *Scene {
 	}
 	s.shader = rl.LoadShaderFromMemory(string(vs), string(fs))
 	s.enabled = s.shader.ID > 0
+	if models, err := original.NewPlayerRenderer(); err == nil {
+		s.original = models
+		if s.enabled {
+			s.original.SetShader(s.shader)
+		}
+	}
 	return s
 }
 
 func (s *Scene) Close() {
+	if s.original != nil {
+		s.original.Close()
+	}
 	if s.enabled {
 		rl.UnloadShader(s.shader)
 	}
@@ -116,8 +130,14 @@ func (s *Scene) Draw(f Frame) {
 	s.drawArena(f)
 	s.drawTable(f)
 	s.drawShadows(f)
-	for i := range f.Players {
-		s.drawPlayer(f.Players[i], f.Quality)
+	if f.OriginalModel && s.original != nil {
+		for i := range f.PlayerStates {
+			s.original.DrawPlayer(f.PlayerStates[i])
+		}
+	} else {
+		for i := range f.Players {
+			s.drawPlayer(f.Players[i], f.Quality)
+		}
 	}
 	s.drawBall(f)
 	rl.EndMode3D()
