@@ -342,7 +342,7 @@ func (g *Game) draw() {
 		if g.demo {
 			hint = "LIVE SIMULATION DEMO  /  press Q for the main menu"
 		}
-		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Service: s.Service, Level: levelName(g.level), Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug})
+		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Service: s.Service, Level: levelName(g.level), ServeType: s.Human.SwingType, Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug})
 	}
 	rl.EndDrawing()
 }

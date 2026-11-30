@@ -50,7 +50,7 @@ go build -o build/csmash ./cmd/csmash
 ./build/csmash
 ```
 
-Run from the repository root while the asset loader uses relative paths. Useful flags:
+Runtime shaders, fonts, sounds and models are embedded with `go:embed`; the executable can be launched from any working directory. Useful flags:
 
 ```sh
 ./build/csmash -width 960 -height 600 -fps 60

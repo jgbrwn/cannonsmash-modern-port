@@ -3,10 +3,10 @@ package render
 import (
 	"fmt"
 	"image/color"
-	"os"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/jgbrwn/cannonsmash-modern-port/assets"
 )
 
 type HUD struct{ regular, bold rl.Font }
@@ -15,7 +15,7 @@ type HUDState struct {
 	ScoreNear, ScoreFar int
 	Service             int
 	Level               string
-	ServeType           string
+	ServeType           int
 	Status              int
 	FPS                 int
 	Paused              bool
@@ -32,10 +32,10 @@ type HUDState struct {
 
 func NewHUD() *HUD {
 	h := &HUD{regular: rl.GetFontDefault(), bold: rl.GetFontDefault()}
-	if data, err := os.ReadFile("assets/fonts/InterimSans.ttf"); err == nil {
+	if data, err := assets.Read("fonts/InterimSans.ttf"); err == nil {
 		h.regular = rl.LoadFontFromMemory(".ttf", data, 48, nil)
 	}
-	if data, err := os.ReadFile("assets/fonts/InterimSans-Bold.ttf"); err == nil {
+	if data, err := assets.Read("fonts/InterimSans-Bold.ttf"); err == nil {
 		h.bold = rl.LoadFontFromMemory(".ttf", data, 64, nil)
 	}
 	rl.SetTextureFilter(h.regular.Texture, rl.FilterBilinear)
@@ -95,9 +95,12 @@ func (h *HUD) Draw(s HUDState) {
 	if s.BallStatus == 8 && s.Service > 0 {
 		label := "NORMAL SERVE"
 		switch s.ServeType {
-		case 65537: label = "BACKSPIN SERVE"
-		case 65538: label = "SIDESPIN I SERVE"
-		case 65539: label = "SIDESPIN II SERVE"
+		case 65537:
+			label = "BACKSPIN SERVE"
+		case 65538:
+			label = "SIDESPIN I SERVE"
+		case 65539:
+			label = "SIDESPIN II SERVE"
 		}
 		panel(w/2-96*scale, height-113*scale, 192*scale, 25*scale)
 		h.center(label, height-106*scale, 10*scale, Mint, true)

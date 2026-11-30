@@ -3,9 +3,9 @@ package audio
 
 import (
 	"fmt"
-	"os"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/jgbrwn/cannonsmash-modern-port/assets"
 )
 
 type Bank struct {
@@ -26,7 +26,7 @@ func New(enabled bool) *Bank {
 	}
 	names := []string{"racket", "table", "click", "loveall", "all", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twentyone", "thirty"}
 	for _, name := range names {
-		data, err := os.ReadFile("assets/wav/" + name + ".wav")
+		data, err := assets.Read("wav/" + name + ".wav")
 		if err != nil {
 			continue
 		}

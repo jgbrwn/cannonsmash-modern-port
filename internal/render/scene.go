@@ -7,6 +7,7 @@ import (
 	"math"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/jgbrwn/cannonsmash-modern-port/assets"
 )
 
 var (
@@ -62,7 +63,12 @@ type Scene struct {
 func NewScene() *Scene {
 	s := &Scene{}
 	s.camera = rl.NewCamera3D(v(0, -3.8, 2.3), v(0, 0, .72), v(0, 0, 1), 48, rl.CameraPerspective)
-	s.shader = rl.LoadShader("assets/shaders/court.vs", "assets/shaders/court.fs")
+	vs, vsErr := assets.Read("shaders/court.vs")
+	fs, fsErr := assets.Read("shaders/court.fs")
+	if vsErr != nil || fsErr != nil {
+		panic("embedded court shader missing")
+	}
+	s.shader = rl.LoadShaderFromMemory(string(vs), string(fs))
 	s.enabled = s.shader.ID > 0
 	return s
 }
