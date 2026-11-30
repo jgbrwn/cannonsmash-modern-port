@@ -21,6 +21,7 @@ const (
 	menuScreen screen = iota
 	playScreen
 	helpScreen
+	setupScreen
 )
 
 type Game struct {
@@ -30,12 +31,15 @@ type Game struct {
 	hud             *render.HUD
 	sound           *audio.Bank
 	level           sim.Level
+	setup           matchSetup
+	setupSelection  int
 	quality, camera int
 	menuSelection   int
 	paused          bool
 	debug           bool
 	showTrail       bool
 	originalModel   bool
+	bodyOffsets     [2]sim.BodyOffset
 	trail           []render.Vec3
 	accumulator     float64
 	last            time.Time
@@ -79,7 +83,7 @@ func Run() error {
 	rl.SetWindowMinSize(640, 400)
 	rl.SetExitKey(0)
 	rl.SetTargetFPS(int32(f.fps))
-	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute), quality: 1, showTrail: true, originalModel: true, last: time.Now(), flags: f, demo: *demo, autoExit: *exit, shotPath: *shot}
+	g := &Game{scene: render.NewScene(), hud: render.NewHUD(), sound: audio.New(!f.mute), quality: 1, showTrail: true, originalModel: true, setup: defaultMatchSetup(), last: time.Now(), flags: f, demo: *demo, autoExit: *exit, shotPath: *shot}
 	defer g.scene.Close()
 	defer g.hud.Close()
 	defer g.sound.Close()
@@ -94,11 +98,14 @@ func Run() error {
 
 func (g *Game) newMatch() {
 	cfg := sim.DefaultConfig()
-	cfg.Level, cfg.Points, cfg.Seed = g.level, 11, 42
+	cfg.Level, cfg.Points, cfg.Seed = g.setup.level, g.setup.points, 42
+	cfg.NearStyle, cfg.FarStyle = g.setup.nearStyle, g.setup.farStyle
+	g.level = g.setup.level
 	// Keep the original 800x600 input space on every display. Scaling window
 	// coordinates here preserves the original absolute-mouse sensitivity.
 	cfg.WindowWidth, cfg.WindowHeight = 800, 600
 	g.match = sim.NewMatch(cfg)
+	g.bodyOffsets = [2]sim.BodyOffset{}
 	g.trail = g.trail[:0]
 	g.accumulator = 0
 	g.paused = false
@@ -120,6 +127,8 @@ func (g *Game) loop() error {
 			g.updateMenu()
 		case helpScreen:
 			g.updateHelp()
+		case setupScreen:
+			g.updateSetup()
 		case playScreen:
 			g.updatePlay(dt)
 		}
@@ -164,13 +173,17 @@ func (g *Game) globalInput() {
 	}
 }
 
-func (g *Game) updateMenu() {
-	items := []render.MenuItem{
-		{Label: "PLAY VS COMPUTER", Detail: "One game to 11  /  original PenAttack opponent", Key: "ENTER"},
+func (g *Game) menuItems() []render.MenuItem {
+	return []render.MenuItem{
+		{Label: "PLAY VS COMPUTER", Detail: fmt.Sprintf("First to %d  /  %s opponent  /  S match setup", g.setup.points, styleName(g.setup.farStyle)), Key: "ENTER"},
 		{Label: "DIFFICULTY  /  " + levelName(g.level), Detail: "Original movement, planning and error parameters", Key: "D"},
 		{Label: "HOW TO PLAY", Detail: "Mouse movement  /  three swings  /  keyboard placement", Key: "H"},
 		{Label: "GRAPHICS  /  " + qualityName(g.quality), Detail: "Scalable detail without changing the simulation", Key: "G"},
 	}
+}
+
+func (g *Game) updateMenu() {
+	items := g.menuItems()
 	if clicked := menuHit(len(items)); clicked >= 0 {
 		g.menuSelection = clicked
 		g.activateMenu()
@@ -187,7 +200,12 @@ func (g *Game) updateMenu() {
 		g.activateMenu()
 	}
 	if rl.IsKeyPressed(rl.KeyD) {
-		g.level = (g.level + 1) % 3
+		g.level = (g.level + 1) % 4
+		g.setup.level = g.level
+	}
+	if rl.IsKeyPressed(rl.KeyS) {
+		g.screen = setupScreen
+		g.setupSelection = 0
 	}
 	if rl.IsKeyPressed(rl.KeyG) {
 		g.quality = (g.quality + 1) % 3
@@ -203,12 +221,10 @@ func (g *Game) updateMenu() {
 func (g *Game) activateMenu() {
 	switch g.menuSelection {
 	case 0:
-		g.newMatch()
-		g.screen = playScreen
-		g.last = time.Now()
-		g.sound.Click()
+		g.startMatch()
 	case 1:
-		g.level = (g.level + 1) % 3
+		g.level = (g.level + 1) % 4
+		g.setup.level = g.level
 		g.sound.Click()
 	case 2:
 		g.screen = helpScreen
@@ -217,6 +233,65 @@ func (g *Game) activateMenu() {
 		g.quality = (g.quality + 1) % 3
 		g.sound.Click()
 	}
+}
+
+func (g *Game) setupItems() []render.MenuItem {
+	return []render.MenuItem{
+		{Label: "MATCH LENGTH  /  " + fmt.Sprintf("%d POINTS", g.setup.points), Detail: "Original service rotation and game-end rules", Key: "← →"},
+		{Label: "DIFFICULTY  /  " + levelName(g.setup.level), Detail: "Easy, Normal, Hard or original Tsuborish", Key: "← →"},
+		{Label: "YOUR STYLE  /  " + styleName(g.setup.nearStyle), Detail: "Original swing, spin and positioning mechanics", Key: "← →"},
+		{Label: "OPPONENT  /  " + styleName(g.setup.farStyle), Detail: "Original computer planning for this player class", Key: "← →"},
+		{Label: "START MATCH", Detail: "The original mouse and keyboard controls remain unchanged", Key: "ENTER"},
+	}
+}
+
+func (g *Game) updateSetup() {
+	items := g.setupItems()
+	if clicked := menuHit(len(items)); clicked >= 0 {
+		g.setupSelection = clicked
+		if clicked == len(items)-1 {
+			g.startMatch()
+		} else {
+			g.setup.change(clicked, 1)
+		}
+	}
+	if rl.IsKeyPressed(rl.KeyDown) {
+		g.setupSelection = (g.setupSelection + 1) % len(items)
+		g.sound.Click()
+	}
+	if rl.IsKeyPressed(rl.KeyUp) {
+		g.setupSelection = (g.setupSelection + len(items) - 1) % len(items)
+		g.sound.Click()
+	}
+	if rl.IsKeyPressed(rl.KeyLeft) || rl.IsKeyPressed(rl.KeyRight) {
+		direction := 1
+		if rl.IsKeyPressed(rl.KeyLeft) {
+			direction = -1
+		}
+		if g.setupSelection < len(items)-1 {
+			g.setup.change(g.setupSelection, direction)
+			g.level = g.setup.level
+			g.sound.Click()
+		}
+	}
+	if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeySpace) {
+		if g.setupSelection == len(items)-1 {
+			g.startMatch()
+		} else {
+			g.setup.change(g.setupSelection, 1)
+			g.level = g.setup.level
+		}
+	}
+	if rl.IsKeyPressed(rl.KeyEscape) || rl.IsKeyPressed(rl.KeyS) {
+		g.screen = menuScreen
+	}
+}
+
+func (g *Game) startMatch() {
+	g.newMatch()
+	g.screen = playScreen
+	g.last = time.Now()
+	g.sound.Click()
 }
 
 func (g *Game) updateHelp() {
@@ -257,6 +332,7 @@ func (g *Game) updatePlay(dt float64) {
 	steps := 0
 	for g.accumulator >= sim.Tick && steps < 12 {
 		g.match.Step(g.input)
+		g.updateBodyOffsets()
 		g.accumulator -= sim.Tick
 		steps++
 		g.consumeEvents(g.match.Snapshot())
@@ -277,6 +353,25 @@ func (g *Game) demoInput() {
 	g.input.MouseX, g.input.MouseY = 400, 276
 	g.input.Swing1 = s.Ball.Status == 3 && s.Human.Swing >= 9 && s.Human.Swing <= 11
 	g.input.Swing3 = s.Ball.Status == 8 && s.Service > 0 && s.Human.Swing == 0
+}
+
+// updateBodyOffsets runs once per 100 Hz simulation tick. PlayerView::m_diff
+// decays after swingEnd; this belongs to the view, not the physics snapshot.
+func updateViewOffsets(offsets *[2]sim.BodyOffset, projected sim.VisualState, snapshot sim.Snapshot, swingEnds [2]int) {
+	states := [2]sim.PlayerState{snapshot.Human, snapshot.CPU}
+	for i, next := range []sim.BodyOffset{projected.Human, projected.CPU} {
+		if states[i].Swing >= swingEnds[i] {
+			offsets[i].X *= .95
+			offsets[i].Y *= .95
+			offsets[i].Z *= .95
+		} else {
+			offsets[i] = next
+		}
+	}
+}
+
+func (g *Game) updateBodyOffsets() {
+	updateViewOffsets(&g.bodyOffsets, g.match.Visual(), g.match.Snapshot(), [2]int{g.match.SwingEnd(0), g.match.SwingEnd(1)})
 }
 
 func (g *Game) consumeEvents(s sim.Snapshot) {
@@ -336,6 +431,8 @@ func (g *Game) draw() {
 		g.drawMenu()
 	case helpScreen:
 		g.drawHelp()
+	case setupScreen:
+		g.drawSetup()
 	case playScreen:
 		hint := "Move with the mouse. Swing just before the ball reaches you."
 		if s.Ball.Status == 8 && s.Service > 0 {
@@ -353,7 +450,7 @@ func (g *Game) draw() {
 		if g.demo {
 			hint = "LIVE SIMULATION DEMO  /  press Q for the main menu"
 		}
-		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Service: s.Service, Level: levelName(g.level), ServeType: s.Human.SwingType, Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug})
+		g.hud.Draw(render.HUDState{ScoreNear: s.Score.Near, ScoreFar: s.Score.Far, Points: g.setup.points, NearStyle: styleName(s.Human.Style), FarStyle: styleName(s.CPU.Style), Service: s.Service, Level: levelName(g.level), ServeType: s.Human.SwingType, Status: s.Human.Status, FPS: int(rl.GetFPS()), Paused: g.paused, GameOver: s.GameOver, Winner: s.Winner, BallStatus: s.Ball.Status, Spin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Sound: g.sound.Enabled(), Quality: g.quality, Camera: g.camera, Hint: hint, Debug: g.debug})
 	}
 	rl.EndDrawing()
 }
@@ -373,7 +470,7 @@ func (g *Game) updateTrail(s sim.Snapshot) {
 }
 
 func (g *Game) frame(s sim.Snapshot) render.Frame {
-	return render.Frame{Ball: render.Vec3(s.Ball.X), BallStatus: s.Ball.Status, BallSpin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Target: render.Vec3{X: s.Human.Target.X, Y: s.Human.Target.Y, Z: sim.TableHeight}, Players: [2]render.PlayerView{playerFrame(s.Human), playerFrame(s.CPU)}, Time: g.elapsed, Trail: g.trail, ShowTrail: g.showTrail, ShowTarget: g.screen == playScreen && !g.paused && !s.GameOver, CameraMode: g.camera, Quality: g.quality, Impact: g.impact, OriginalModel: g.originalModel, PlayerStates: [2]sim.PlayerState{s.Human, s.CPU}}
+	return render.Frame{Ball: render.Vec3(s.Ball.X), BallStatus: s.Ball.Status, BallSpin: [2]float64{s.Ball.Spin.X, s.Ball.Spin.Y}, Target: render.Vec3{X: s.Human.Target.X, Y: s.Human.Target.Y, Z: sim.TableHeight}, Players: [2]render.PlayerView{playerFrame(s.Human), playerFrame(s.CPU)}, Time: g.elapsed, Trail: g.trail, ShowTrail: g.showTrail, ShowTarget: g.screen == playScreen && !g.paused && !s.GameOver, CameraMode: g.camera, Quality: g.quality, Impact: g.impact, OriginalModel: g.originalModel, PlayerStates: [2]sim.PlayerState{s.Human, s.CPU}, BodyOffsets: g.bodyOffsets}
 }
 
 func playerFrame(p sim.PlayerState) render.PlayerView {
@@ -381,8 +478,12 @@ func playerFrame(p sim.PlayerState) render.PlayerView {
 }
 
 func (g *Game) drawMenu() {
-	items := []render.MenuItem{{Label: "PLAY VS COMPUTER", Detail: "One game to 11  /  original PenAttack opponent", Key: "ENTER"}, {Label: "DIFFICULTY  /  " + levelName(g.level), Detail: "Original movement, planning and error parameters", Key: "D"}, {Label: "HOW TO PLAY", Detail: "Mouse movement  /  three swings  /  keyboard placement", Key: "H"}, {Label: "GRAPHICS  /  " + qualityName(g.quality), Detail: "Scalable detail without changing the simulation", Key: "G"}}
-	g.hud.DrawMenu("CANNONSMASH", "MODERN DESKTOP EDITION  /  0.1", "The original 100 Hz game. A sharper court.", items, g.menuSelection, "↑ ↓  SELECT     ENTER  CONFIRM     F11  FULLSCREEN     M  SOUND     Q  QUIT")
+	items := g.menuItems()
+	g.hud.DrawMenu("CANNONSMASH", "MODERN DESKTOP EDITION  /  0.1", "The original 100 Hz game. A sharper court.", items, g.menuSelection, "↑ ↓  SELECT     ENTER  CONFIRM     S  MATCH SETUP     D  DIFFICULTY     G  GRAPHICS     Q  QUIT")
+}
+
+func (g *Game) drawSetup() {
+	g.hud.DrawMenu("MATCH SETUP", "ORIGINAL PLAYERS & RULES", "Choose your style. Every setting uses the original mechanics.", g.setupItems(), g.setupSelection, "↑ ↓  SELECT     ← →  CHANGE     ENTER  START / CHANGE     S / ESC  BACK")
 }
 
 func (g *Game) drawHelp() {
@@ -398,14 +499,11 @@ func menuHit(count int) int {
 		return -1
 	}
 	w, height := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
-	scale := w / 1280
-	if scale < .8 {
-		scale = .8
-	}
+	layout := render.LayoutMenu(w, height, count)
 	mouse := rl.GetMousePosition()
 	for i := 0; i < count; i++ {
-		y := height*.36 + float32(i)*83*scale
-		if rl.CheckCollisionPointRec(mouse, rl.NewRectangle(w*.105, y, w*.47, 64*scale)) {
+		y := layout.Top + float32(i)*layout.RowStep
+		if rl.CheckCollisionPointRec(mouse, rl.NewRectangle(layout.Left, y, w*.47, layout.RowHeight)) {
 			return i
 		}
 	}

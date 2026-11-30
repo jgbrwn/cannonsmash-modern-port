@@ -18,8 +18,9 @@ type Match struct {
 	events           []Event
 }
 
-// NewMatch creates original SoloPlay with a near-side human PenAttack and a
-// far-side ComPenAttack. Points defaults to 11; invalid point counts panic.
+// NewMatch creates original SoloPlay with a near-side human and far-side
+// computer player. Zero-value styles retain near PenAttack/far ComPenAttack.
+// Points defaults to 11; invalid point counts or styles panic.
 func NewMatch(cfg Config) *Match {
 	if cfg.Points == 0 {
 		cfg.Points = 11
@@ -39,8 +40,11 @@ func NewMatch(cfg Config) *Match {
 	if cfg.WindowWidth <= 0 || cfg.WindowHeight <= 0 {
 		panic("sim: mouse window must be positive")
 	}
-	m := &Match{cfg: cfg, rng: newCannonRNG(cfg.Seed), human: newPlayer(1), cpu: newPlayer(-1)}
-	m.cpu.cpu = newCPU()
+	if !validStyle(cfg.NearStyle) || !validStyle(cfg.FarStyle) {
+		panic("sim: invalid original player style")
+	}
+	m := &Match{cfg: cfg, rng: newCannonRNG(cfg.Seed), human: newPlayer(1, cfg.NearStyle), cpu: newPlayer(-1, cfg.FarStyle)}
+	m.cpu.cpu = newCPU(cfg.FarStyle)
 	m.resetBall(&m.ball)
 	return m
 }
@@ -55,7 +59,7 @@ func (m *Match) Snapshot() Snapshot {
 	return s
 }
 func playerState(p *player) PlayerState {
-	return PlayerState{Side: p.side, X: p.x, V: p.v, Status: p.status, StatusMax: p.statusMax,
+	return PlayerState{Side: p.side, Style: p.style, X: p.x, V: p.v, Status: p.status, StatusMax: p.statusMax,
 		Swing: p.swing, SwingType: p.swingType, Forehand: p.forehand, AfterSwing: p.afterSwing,
 		SwingError: p.swingError, Target: p.target, Power: p.power, Spin: p.spin, Stamina: p.stamina}
 }

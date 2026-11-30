@@ -29,12 +29,56 @@ var serveParam = map[int][6]float64{
 }
 
 var accelLimit = [...]float64{.8, .7, .6, .5}
-var maxForehandSpeed = [...]float64{15, 15, 25, 15, 15, 15}
-var maxBackhandSpeed = [...]float64{12, 12, 18, 12, 12, 12}
-var diffCoeff = [...]float64{1, 1, 1, 1, 1, 1}
+
+// styleParams is the per-class state initialized by PenAttack (which retains
+// Player's defaults), PenDrive and ShakeCut. Values and provenance are from
+// Player.cpp and the three style .cpp constructors. stype itself is shared by
+// every class in Player::Init and therefore remains the single table above.
+type styleParams struct {
+	maxForehand, maxBackhand [6]float64
+	diffCoeff                [6]float64
+	foreBounce, backBounce   float64
+	foreSpin, backSpin       float64
+	walkSpeed                float64
+	walkBonus                int
+	afterSwingPenalty        float64
+	serveParam               map[int][6]float64
+}
+
+var styleParameterSets = map[Style]styleParams{
+	StylePenAttack: {
+		maxForehand: [6]float64{15, 15, 25, 15, 15, 15},
+		maxBackhand: [6]float64{12, 12, 18, 12, 12, 12},
+		diffCoeff:   [6]float64{1, 1, 1, 1, 1, 1},
+		foreBounce:  .6, backBounce: .6, foreSpin: 3, backSpin: 4,
+		walkSpeed: 1, walkBonus: 1, afterSwingPenalty: 1, serveParam: serveParam,
+	},
+	StylePenDrive: { // PenDrive.cpp constructors.
+		maxForehand: [6]float64{12, 12, 20, 13, 12, 12},
+		maxBackhand: [6]float64{8, 8, 10, 8, 8, 8},
+		diffCoeff:   [6]float64{1, 1.2, 1, .8, 1.2, 1.2},
+		foreBounce:  .4, backBounce: .4, foreSpin: 3, backSpin: 4,
+		walkSpeed: 1.5, walkBonus: 2, afterSwingPenalty: 1, serveParam: serveParam,
+	},
+	StyleShakeCut: { // ShakeCut.cpp constructors, including its serve table.
+		maxForehand: [6]float64{10, 9, 15, 10, 9, 10},
+		maxBackhand: [6]float64{9, 8, 12, 9, 8, 9},
+		diffCoeff:   [6]float64{1.2, .5, 1.2, 1.2, .5, 1.2},
+		foreBounce:  .4, backBounce: .4, foreSpin: 4, backSpin: 5,
+		walkSpeed: 2, walkBonus: 1, afterSwingPenalty: .95,
+		serveParam: map[int][6]float64{
+			ServeNormal: {0, 0, 0, .1, 0, .2},
+			ServePoke:   {0, 0, 0, -.4, 0, -1},
+			ServeSide1:  {-.6, .2, -.8, 0, -.6, -.2},
+			ServeSide2:  {.6, .2, .8, 0, .6, -.2},
+		},
+	},
+}
 
 type player struct {
 	side                   int
+	style                  Style
+	params                 styleParams
 	x, v                   Vec3
 	status, statusMax      int
 	swing, swingType       int
@@ -47,10 +91,14 @@ type player struct {
 	cpu                    *cpuController
 }
 
-func newPlayer(side int) *player {
-	p := &player{side: side, x: Vec3{Y: -TableLength/2 - .2, Z: 1.4},
-		target: Vec2{Y: TableLength / 16 * 5}, status: 200, statusMax: 200,
-		swingType: SwingNormal, swingError: SwingPerfect, stamina: 80}
+func newPlayer(side int, styles ...Style) *player {
+	style := StylePenAttack
+	if len(styles) != 0 {
+		style = styles[0]
+	}
+	p := &player{side: side, style: style, params: styleParameterSets[style],
+		x: Vec3{Y: -TableLength/2 - .2, Z: 1.4}, target: Vec2{Y: TableLength / 16 * 5},
+		status: 200, statusMax: 200, swingType: SwingNormal, swingError: SwingPerfect, stamina: 80}
 	if side < 0 {
 		p.x.Y = -p.x.Y
 		p.target.Y = -p.target.Y
@@ -97,9 +145,23 @@ func (p *player) addStatus(diff int, human bool, level Level) {
 }
 func (p *player) resetStatus() { p.statusMax, p.status = 200, 200 }
 
-// swingDecision is PenAttack::SwingType.
+// swingDecision dispatches PenAttack::SwingType, PenDrive::SwingType or
+// ShakeCut::SwingType. The spin argument is intentionally unused, as it is in
+// all three current C++ implementations.
 func (p *player) swingDecision(b *ball, spin int) {
 	p.spin.X = 0
+	switch p.style {
+	case StylePenDrive:
+		p.penDriveSwingType(b)
+	case StyleShakeCut:
+		p.shakeCutSwingType(b)
+	default:
+		p.penAttackSwingType(b)
+	}
+}
+
+// penAttackSwingType is an unchanged extraction of the original PenAttack port.
+func (p *player) penAttackSwingType(b *ball) {
 	if p.canHit(b) {
 		if math.Abs(b.x.X) < TableWidth/2 && math.Abs(b.x.Y) < TableLength/2 &&
 			(b.x.Z-TableHeight-NetHeight)/math.Abs(b.x.Y) < NetHeight/(TableLength/2)*.5 {
@@ -123,6 +185,59 @@ func (p *player) swingDecision(b *ball, spin int) {
 		}
 	} else {
 		p.swingType, p.spin.Y = SwingNormal, .4
+	}
+}
+
+// penDriveSwingType is PenDrive.cpp::PenDrive::SwingType.
+func (p *player) penDriveSwingType(b *ball) {
+	if p.canHit(b) {
+		if math.Abs(b.x.X) < TableWidth/2 && math.Abs(b.x.Y) < TableLength/2 &&
+			(b.x.Z-TableHeight-NetHeight)/math.Abs(b.x.Y) < NetHeight/(TableLength/2)*.5 {
+			if b.spin.Y < 0 {
+				p.swingType, p.spin.Y = SwingPoke, -.7
+			} else {
+				p.swingType, p.spin.Y = SwingNormal, .4
+			}
+		} else if b.x.Z < TableHeight+NetHeight*2 {
+			if p.forehand {
+				p.swingType, p.spin.X, p.spin.Y = SwingDrive, 1, 1
+			} else if b.spin.Y < 0 {
+				p.swingType, p.spin.Y = SwingPoke, -.7
+			} else {
+				p.swingType, p.spin.Y = SwingNormal, .4
+			}
+		} else if math.Abs(b.x.Y) < TableLength/2+1 && b.x.Z > TableHeight+NetHeight && p.forehand {
+			p.swingType, p.spin.Y = SwingSmash, .2
+		} else {
+			p.swingType, p.spin.Y = SwingNormal, .4
+		}
+	} else {
+		p.swingType, p.spin.Y = SwingNormal, .4
+	}
+}
+
+// shakeCutSwingType is ShakeCut.cpp::ShakeCut::SwingType. In particular its
+// middle-height branch is based on vertical velocity and applies to both hands.
+func (p *player) shakeCutSwingType(b *ball) {
+	if p.canHit(b) {
+		if math.Abs(b.x.X) < TableWidth/2 && math.Abs(b.x.Y) < TableLength/2 &&
+			(b.x.Z-TableHeight-NetHeight)/math.Abs(b.x.Y) < NetHeight/(TableLength/2) {
+			if b.spin.Y <= -.2 {
+				p.swingType, p.spin.Y = SwingPoke, -.8
+			} else {
+				p.swingType, p.spin.Y = SwingNormal, .2
+			}
+		} else if math.Abs(b.x.Y) > TableLength/2 && b.x.Z < TableHeight+NetHeight*2 {
+			if b.v.Z < 0 {
+				p.swingType, p.spin.Y = SwingCut, -1
+			} else {
+				p.swingType, p.spin.Y = SwingDrive, .6
+			}
+		} else {
+			p.swingType, p.spin.Y = SwingSmash, .2
+		}
+	} else {
+		p.swingType, p.spin.Y = SwingNormal, .2
 	}
 }
 
@@ -151,12 +266,12 @@ func (p *player) calcLevel(b *ball) (diff, level, maxVy float64) {
 	}
 	diff *= math.Abs(b.spin.Y) + 1
 	p.swingErrorAt(b)
-	level = 1 - math.Abs(p.target.Y)/(TableLength/16)*diff*diffCoeff[p.swingType]
+	level = 1 - math.Abs(p.target.Y)/(TableLength/16)*diff*p.params.diffCoeff[p.swingType]
 	level *= float64(p.power)/20 + .5
 	if p.forehand {
-		maxVy = hypot(b.v.X, b.v.Y)*.6 + maxForehandSpeed[p.swingType] - (math.Abs(p.spin.Y)+math.Abs(b.spin.Y))*3
+		maxVy = hypot(b.v.X, b.v.Y)*p.params.foreBounce + p.params.maxForehand[p.swingType] - (math.Abs(p.spin.Y)+math.Abs(b.spin.Y))*p.params.foreSpin
 	} else {
-		maxVy = hypot(b.v.X, b.v.Y)*.6 + maxBackhandSpeed[p.swingType] - (math.Abs(p.spin.Y)+math.Abs(b.spin.Y))*4
+		maxVy = hypot(b.v.X, b.v.Y)*p.params.backBounce + p.params.maxBackhand[p.swingType] - (math.Abs(p.spin.Y)+math.Abs(b.spin.Y))*p.params.backSpin
 	}
 	if level > 1 {
 		level = 1
@@ -206,8 +321,11 @@ func (m *Match) startServe(p *player, spin int) {
 	}
 	if p.swing == 0 {
 		p.swing, p.power = 1, 0
-		if param, ok := serveParam[p.swingType]; ok {
-			// HumanController supplies spin 1, 2 or 3.
+		if param, ok := p.params.serveParam[p.swingType]; ok {
+			// HumanController supplies spin 1, 2 or 3. The shared Go layout
+			// indexes the six spin values; Player::StartServe's +1/+2 skips
+			// the C++ row's leading SERVE_* tag. ShakeCut overrides the method
+			// but has the same indexing and differs only in its table values.
 			p.spin.X = param[(spin-1)*2]
 			p.spin.Y = param[(spin-1)*2+1]
 		}
@@ -261,6 +379,9 @@ func (m *Match) hitBall(p *player) {
 		m.addError(p, &v)
 		oldV := m.ball.v
 		p.afterSwing = int(hypot(oldV.X*.8-v.X, oldV.Y*.8+v.Y)*(1+diff*10) + p.spin.Len()*5 + math.Abs(m.ball.spin.Y)*4)
+		// Player::HitBall truncates to long before applying AFTERSWING_PENALTY,
+		// then compound-assigns back to long (truncating ShakeCut's .95 again).
+		p.afterSwing = int(float64(p.afterSwing) * p.params.afterSwingPenalty)
 		if p.forehand || p.swingType == SwingPoke {
 			p.addStatus(-p.afterSwing*2, p.side == 1, m.cfg.Level)
 		} else {
@@ -372,8 +493,8 @@ func (m *Match) movePlayer(p *player, in *Input) {
 	if p.swing > p.table().backswing {
 		p.addStatus(-1, p.side == 1, m.cfg.Level)
 	}
-	if p.v.Len() < 1 {
-		p.addStatus(1, p.side == 1, m.cfg.Level)
+	if p.v.Len() < p.params.walkSpeed {
+		p.addStatus(p.params.walkBonus, p.side == 1, m.cfg.Level)
 	}
 	if (Vec3{X: p.v.X - prevV.X, Y: p.v.Y - prevV.Y, Z: p.v.Z - prevV.Z}).Len() > accelLimit[m.cfg.Level] {
 		p.addStatus(-1, p.side == 1, m.cfg.Level)

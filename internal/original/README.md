@@ -14,6 +14,7 @@ player format.
 - **Source mesh-index quirk preserved:** `legIK` hard-codes `renderparts(17/18/19)` on both legs. Both use `Lthigh/Lshin/Lfoot`, with separate hip/toe transforms. The `R*` leg files are loaded but not used by this renderer; in particular, `Rfoot01.dat` is a thin strip, not the complete shoe used by the original. A vertex-level test records the actual original shoe placement.
 - `PlayerView` placement `(X - 0.3*side, Y, 0)` and target-facing yaw. In particular, `PlayerState.X.Z` is **not** used as model elevation.
 - Original component quaternion interpolation, including the XYZ-only hemisphere test and no renormalization. Normal simulation ticks use integer frames.
+- `PlayerView` hit-point-predicted `m_diff` body reach, computed by the simulation's read-only `Match.Visual` projection. The app owns each view's original post-swing `m_diff *= .95` at 100 Hz; drawing never mutates the match.
 
 The loader and pose evaluator are pure Go and do not require a GL context.
 `ParseDAT`, `ParseAffine`, `ParseQuaternion`, `LoadModel`, and `Evaluate` can be
@@ -21,16 +22,14 @@ tested independently of `PlayerRenderer`.
 
 ## Deliberate limitations (not hidden fallbacks)
 
-1. **Hit-point-predicted `m_diff` is not reconstructed.** `PlayerView` predicts
-   ball motion between backswing and hit start and computes a clamped body
-   offset. The current renderer uses zero diff for normal swings. `EvaluateFrame`
-   accepts an explicit diff for a future simulation-driven implementation, but
-   no fake reaching motion is generated here. Serve-side Z offsets are ported.
-2. **Missing serve clips use the original normal fallbacks.** The snapshot has
+1. **Missing serve clips use the original normal fallbacks.** The snapshot has
    no `FSpeck`, `FSside1`, or `FSside2` directories. `ServeNormal` uses
    `Fnormal`, `ServePoke` uses `Fpeck`, and both side-spin serves use `Fnormal`.
    These are explicit aliases, not invented animations.
-3. Backhand smash/drive clips do not exist upstream and fall back to `Bnormal`.
+2. Backhand smash/drive clips do not exist upstream and fall back to `Bnormal`.
+3. All shipped clips contain 50 frames, but original serve counters reach 150/200.
+   The C++ reads beyond its frame arrays in this case. This port deliberately
+   holds the final authored pose instead of reproducing undefined behavior.
 4. Palette RGB is exactly the original. `DrawPlayer` uses an opaque duplicate
    upload for the modern readable default. `DrawPlayerTranslucent` retains the
    original alpha-127 near-player pass, including its depth policy, for a future

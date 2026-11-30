@@ -74,11 +74,17 @@ func clipFor(swingType int, forehand bool) string {
 	}
 }
 
-// Evaluate ports PlayerView::DrawPlayer and partsmotion::render. diff is zero:
-// hit-point prediction belongs to simulation state and is not reconstructed by
-// this renderer. Serve height offsets are applied exactly where PlayerView did.
+// Evaluate renders without a body offset. Use EvaluatePlayerDiff with the
+// read-only sim.Visual projection for PlayerView's hit-point reach animation.
+// Serve height offsets are applied exactly where PlayerView did.
 func (m *Model) Evaluate(position Vec3, side int, swing int, swingType int, forehand bool, target Vec3) (Pose, error) {
 	return m.EvaluateFrame(position, side, float64(swing), swingType, forehand, target, Vec3{})
+}
+
+// EvaluatePlayerDiff applies the visual-only PlayerView m_diff projection.
+// The offset is deliberately not part of PlayerState or gameplay collisions.
+func (m *Model) EvaluatePlayerDiff(p sim.PlayerState, diff sim.BodyOffset) (Pose, error) {
+	return m.EvaluateFrame(Vec3{X: p.X.X, Y: p.X.Y, Z: p.X.Z}, p.Side, float64(p.Swing), p.SwingType, p.Forehand, Vec3{X: p.Target.X, Y: p.Target.Y}, Vec3(diff))
 }
 
 // EvaluateFrame additionally permits fractional source-track sampling. Integer
@@ -95,13 +101,11 @@ func (m *Model) EvaluateFrame(position Vec3, side int, swing float64, swingType 
 	if clip == nil {
 		return Pose{}, fmt.Errorf("animation clip %s is not loaded", clipName)
 	}
-	// PlayerView passes GetSwing directly to partsmotion. Frame zero is the
-	// idle pose, not an invalid pre-animation state. At 50 the C++ samples
-	// beyond the 50-frame clip; hold the last valid source frame instead.
-	frame := swing
-	if frame == FrameCount {
-		frame = FrameCount - 1
-	}
+	// Frame zero is the idle pose. Original serve counters run to 150/200,
+	// while every available clip has only 50 frames. Reading beyond that array
+	// was undefined in C++; hold its last authored pose instead of disappearing
+	// or sampling unrelated memory. This is a bounded presentation adaptation.
+	frame := math.Min(swing, FrameCount-1)
 	if frame < 0 || frame >= FrameCount {
 		return Pose{}, fmt.Errorf("swing %v gives frame %v outside [0,%d)", swing, frame, FrameCount)
 	}

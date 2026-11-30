@@ -27,3 +27,23 @@ func TestLegIKMatchesOriginalOpenGLMatrices(t *testing.T) {
 		}
 	}
 }
+
+// Also recorded by running the original drawleg with m_diff X=.1 and identity
+// parent. The toe origin is fixed; the source legitimately rotates the shoe.
+// This prevents a future "planted foot" cleanup from replacing source IK.
+func TestLegIKLateralReachMatchesOriginalOpenGLFoot(t *testing.T) {
+	got := legIK(Identity(), Vec3{X: .2, Y: -.16, Z: .77}, Vec3{X: .25})[2]
+	want := [4][4]float64{
+		{-.997898340, -.064798608, -.000000004, .25},
+		{0, -.000000060, 1, -.149999991},
+		{-.064798608, .997898340, .000000089, .000000030},
+		{0, 0, 0, 1},
+	}
+	for i := 0; i < 4; i++ {
+		for j := 0; j < 4; j++ {
+			if math.Abs(got.V[i][j]-want[i][j]) > 2e-6 {
+				t.Errorf("M[%d][%d]=%.9f want %.9f\nfull=%+v", i, j, got.V[i][j], want[i][j], got.V)
+			}
+		}
+	}
+}

@@ -172,10 +172,20 @@ func (r *PlayerRenderer) Draw(x, y float64, side int, swing int, swingType int, 
 func (r *PlayerRenderer) DrawPlayer(p sim.PlayerState) { r.drawPlayer(p, false) }
 
 func (r *PlayerRenderer) drawPlayer(p sim.PlayerState, translucent bool) {
+	r.drawPlayerDiff(p, sim.BodyOffset{}, translucent)
+}
+
+// DrawPlayerDiff applies PlayerView's persistent visual body offset for this
+// player. It is an original presentation detail, not a simulation mutation.
+func (r *PlayerRenderer) DrawPlayerDiff(p sim.PlayerState, diff sim.BodyOffset) {
+	r.drawPlayerDiff(p, diff, false)
+}
+
+func (r *PlayerRenderer) drawPlayerDiff(p sim.PlayerState, diff sim.BodyOffset, translucent bool) {
 	if r == nil || r.closed {
 		return
 	}
-	pose, err := r.model.EvaluatePlayer(p)
+	pose, err := r.model.EvaluatePlayerDiff(p, diff)
 	if err != nil {
 		return
 	}

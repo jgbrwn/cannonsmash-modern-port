@@ -2,15 +2,16 @@
 
 A lightweight, source-faithful desktop port of **CannonSmash**, written in Go with raylib-go. Original timing, physics, PenAttack controls and AI are separated from a modern, scalable 3D presentation.
 
-> **Early vertical slice:** one near-side human PenAttack versus the original far-side PenAttack AI, one 11-point game. This is playable development software, not yet a complete replacement for every original mode.
+> **Playable single-player development build:** choose original player styles, difficulty and 5/11/21-point matches. This is not yet a complete replacement for every original mode.
 
 ## What is implemented
 
 - Original 100 Hz analytic ball flight, drag, side/top/backspin, table/net/floor collisions and target/serve solvers, with original `float` casts preserved inside `float64` calculations.
-- Original PenAttack swing timing, contact rules, automatic backswing and positioning assist, status/form penalties, shot error and keyboard placement.
-- Original ComPenAttack planning, prediction, movement and all four difficulty parameter sets (Easy, Normal and Hard exposed in the initial menu).
-- Original service rotation, scoring and deuce for one 11-point game.
-- Original 20-part DAT player meshes, all eight 50-frame animation clips and source-derived leg IK, with readable opaque materials by default.
+- Original swing timing, contact rules, automatic backswing and positioning assist, status/form penalties, shot error and keyboard placement.
+- Original PenAttack, PenDrive and ShakeCut player mechanics, independently selectable for human and computer in **Match Setup** (`S`).
+- Style-specific computer planning, prediction and movement, with all four difficulty parameter sets (including Tsuborish).
+- Original service rotation, scoring and game endings for 5, 11 or 21 points.
+- Original 20-part DAT player meshes, all eight 50-frame animation clips, source-derived leg IK and visual-only predicted body reach, with readable opaque materials by default.
 - Modern procedural court, lightweight shader, ball trail and target marker, three cameras, scalable quality controls, pause/rematch and original PCM sound effects/score calls.
 - Headless deterministic simulation tests and a virtual-display OpenGL smoke test.
 
@@ -22,6 +23,8 @@ A lightweight, source-faithful desktop port of **CannonSmash**, written in Go wi
 | Left mouse | Power-1 swing; toss with power 1 when serving |
 | Middle mouse | Power-2 swing/toss |
 | Right mouse | Power-3 swing; toss with power 3 when serving |
+| `S` (menu) | Match setup: length, difficulty, player styles |
+| `↑` / `↓`, `←` / `→` (menus) | Select and change setup options |
 | Space | Cycle normal, backspin and sidespin serve before tossing |
 | `1`–`0`, `Q`–`P`, `A`–`;`, `Z`–`/` | Set shot placement using the original keyboard grid: deep to short, with columns controlling direction |
 | `Esc` / `P` | Pause/resume |
@@ -88,13 +91,13 @@ assets/              redistributable original assets and modern replacements
 docs/                architecture, fidelity ledger, provenance
 ```
 
-Rendering never advances physics. The application accumulates wall time and executes at most twelve 10 ms steps per frame, dropping excess elapsed time after long stalls rather than entering a spiral of death. Simulation RNG is match-local and deterministic in Go; libc `rand()` sequences were platform-dependent and are not claimed to be reproduced exactly.
+Rendering never advances physics. The visual `m_diff` reach is projected from a cloned ball, retained per view and decayed on simulation ticks; it cannot change collisions, AI or scoring. The application accumulates wall time and executes at most twelve 10 ms steps per frame, dropping excess elapsed time after long stalls rather than entering a spiral of death. Simulation RNG is match-local and deterministic in Go; libc `rand()` sequences were platform-dependent and are not claimed to be reproduced exactly.
 
 ## Fidelity scope
 
 The authoritative reference is `nan/cannonsmash` at commit `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (CannonSmash 0.7.0). The TypeScript remake is not used as the physics authority. Original quirks such as center-point collision tests, delayed serve swings, status-derived point attribution, and the lack of a two-point requirement in five-point mode are intentionally documented rather than silently changed.
 
-Still ahead: visual-only predicted body-offset (`m_diff`) animation, PenDrive/ShakeCut, training/practice, smash replays, configuration persistence, native releases and differential captures against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
+Still ahead: training/practice, smash replays, configuration persistence, native releases and broader differential playtesting against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
 
 ## License and provenance
 

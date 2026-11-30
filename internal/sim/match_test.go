@@ -232,3 +232,44 @@ func TestDeterministicReplay(t *testing.T) {
 		}
 	}
 }
+
+// TestDefaultPenAttackReplayFingerprint guards the pre-style implementation,
+// not merely determinism. The hashes mix scaled ball and player trajectory
+// values over the original 1200-tick scripted input; both were captured before
+// adding style dispatch and must remain d750aa183ff09d48/7f60ae5ee6a18aae.
+func TestDefaultPenAttackReplayFingerprint(t *testing.T) {
+	m := NewMatch(DefaultConfig())
+	ballHash, playerHash := uint64(1469598103934665603), uint64(1469598103934665603)
+	mix := func(h uint64, f float64) uint64 {
+		var x uint64
+		if f != 0 {
+			x = uint64(f * 1e6)
+		}
+		return (h ^ x) * 1099511628211
+	}
+	for i := 0; i < 1200; i++ {
+		in := neutralInput()
+		if i%120 < 4 {
+			in.TargetKey = 'q'
+		}
+		if i%240 == 0 {
+			in.ServeType = true
+		}
+		if i%180 == 0 {
+			in.Swing3 = true
+		}
+		m.Step(in)
+		s := m.Snapshot()
+		for _, f := range []float64{s.Ball.X.X, s.Ball.X.Y, s.Ball.X.Z, s.Ball.V.X, s.Ball.V.Y, s.Ball.V.Z} {
+			ballHash = mix(ballHash, f)
+		}
+		for _, f := range []float64{s.Human.X.X, s.Human.X.Y, s.Human.V.X, s.Human.V.Y,
+			s.CPU.X.X, s.CPU.X.Y, s.CPU.V.X, s.CPU.V.Y,
+			float64(s.Human.Status), float64(s.Human.Swing), float64(s.CPU.Status), float64(s.CPU.Swing)} {
+			playerHash = mix(playerHash, f)
+		}
+	}
+	if ballHash != 0xd750aa183ff09d48 || playerHash != 0x7f60ae5ee6a18aae {
+		t.Fatalf("default PenAttack behavior changed: ball=%016x players=%016x", ballHash, playerHash)
+	}
+}

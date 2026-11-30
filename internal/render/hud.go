@@ -13,6 +13,8 @@ type HUD struct{ regular, bold rl.Font }
 
 type HUDState struct {
 	ScoreNear, ScoreFar int
+	Points              int
+	NearStyle, FarStyle string
 	Service             int
 	Level               string
 	ServeType           int
@@ -88,10 +90,14 @@ func (h *HUD) Draw(s HUDState) {
 	h.text(fmt.Sprintf("%02d", s.ScoreNear), x+24*scale, 54*scale, 37*scale, Paper, true)
 	h.text(fmt.Sprintf("%02d", s.ScoreFar), x+sw-66*scale, 54*scale, 37*scale, Paper, true)
 	h.centerAt(":", x+sw/2, 65*scale, 23*scale, Muted, false)
-	h.centerAt(s.Level+"  /  FIRST TO 11", x+sw/2, 94*scale, 8*scale, Muted, false)
+	h.centerAt(fmt.Sprintf("%s  /  FIRST TO %d", s.Level, s.Points), x+sw/2, 94*scale, 8*scale, Muted, false)
 	// Right status chips.
 	h.text(fmt.Sprintf("%3d FPS", s.FPS), w-104*scale, 30*scale, 12*scale, Muted, false)
 	h.text(fmt.Sprintf("Q%d  C%d", s.Quality+1, s.Camera+1), w-104*scale, 51*scale, 11*scale, Muted, false)
+	if s.Debug {
+		h.text("YOU  "+s.NearStyle, 30*scale, 78*scale, 10*scale, Muted, false)
+		h.text("CPU  "+s.FarStyle, 30*scale, 95*scale, 10*scale, Muted, false)
+	}
 	if s.BallStatus == 8 && s.Service > 0 {
 		label := "NORMAL SERVE"
 		switch s.ServeType {
@@ -176,22 +182,52 @@ func (h *HUD) Overlay(title, subtitle, action string) {
 
 type MenuItem struct{ Label, Detail, Key string }
 
-func (h *HUD) DrawMenu(title, eyebrow, subtitle string, items []MenuItem, selected int, footer string) int {
-	w, height := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
-	rl.DrawRectangleGradientV(0, 0, int32(w), int32(height), color.RGBA{5, 13, 18, 90}, color.RGBA{5, 13, 18, 225})
-	scale := w / 1280
+type MenuLayout struct {
+	Scale, Left, Top, RowStep, RowHeight float32
+}
+
+// LayoutMenu scales by both axes. A five-row setup must fit the original
+// minimum 640x400 window without covering its footer or moving click targets.
+func LayoutMenu(width, height float32, count int) MenuLayout {
+	scale := width / 1280
 	if scale < .8 {
 		scale = .8
 	}
-	left := w * .105
-	h.text(eyebrow, left, height*.12, 12*scale, Mint, true)
-	h.text(title, left, height*.12+30*scale, 52*scale, Paper, true)
-	h.text(subtitle, left, height*.12+100*scale, 16*scale, Muted, false)
+	top := height * .36
+	rowStep, rowHeight := 83*scale, 64*scale
+	if count > 0 {
+		footerSpace := 75 * scale
+		available := height - top - footerSpace
+		if needed := float32(count)*rowStep - (rowStep - rowHeight) + 8*scale; needed > available {
+			ratio := available / needed
+			rowStep *= ratio
+			rowHeight *= ratio
+			// Keep text readable; compact cards intentionally show less detail.
+			if ratio < .82 {
+				top = height * .32
+			}
+		}
+	}
+	return MenuLayout{Scale: scale, Left: width * .105, Top: top, RowStep: rowStep, RowHeight: rowHeight}
+}
+
+func (h *HUD) DrawMenu(title, eyebrow, subtitle string, items []MenuItem, selected int, footer string) int {
+	w, height := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
+	rl.DrawRectangleGradientV(0, 0, int32(w), int32(height), color.RGBA{5, 13, 18, 90}, color.RGBA{5, 13, 18, 225})
+	layout := LayoutMenu(w, height, len(items))
+	scale, left := layout.Scale, layout.Left
+	h.text(eyebrow, left, height*.07, 12*scale, Mint, true)
+	titleSize := 52 * scale
+	if height < 600 {
+		titleSize *= .78
+	}
+	h.text(title, left, height*.07+25*scale, titleSize, Paper, true)
+	h.text(subtitle, left, height*.07+85*scale, 14*scale, Muted, false)
 	clicked := -1
 	mouse := rl.GetMousePosition()
 	for i, item := range items {
-		y := height*.36 + float32(i)*83*scale
-		rec := rl.NewRectangle(left, y, w*.47, 64*scale)
+		y := layout.Top + float32(i)*layout.RowStep
+		rec := rl.NewRectangle(left, y, w*.47, layout.RowHeight)
 		hover := rl.CheckCollisionPointRec(mouse, rec)
 		if hover && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			clicked = i
@@ -204,9 +240,13 @@ func (h *HUD) DrawMenu(title, eyebrow, subtitle string, items []MenuItem, select
 		if i == selected {
 			rl.DrawRectangle(int32(left), int32(y+10*scale), 3, int32(44*scale), Mint)
 		}
-		h.text(item.Label, left+22*scale, y+13*scale, 18*scale, Paper, true)
-		h.text(item.Detail, left+22*scale, y+39*scale, 10*scale, Muted, false)
-		h.text(item.Key, left+w*.47-56*scale, y+22*scale, 11*scale, Mint, false)
+		if layout.RowHeight < 52*scale {
+			h.text(item.Label, left+16*scale, y+8*scale, 14*scale, Paper, true)
+		} else {
+			h.text(item.Label, left+22*scale, y+13*scale, 18*scale, Paper, true)
+			h.text(item.Detail, left+22*scale, y+39*scale, 10*scale, Muted, false)
+		}
+		h.text(item.Key, left+w*.47-56*scale, y+layout.RowHeight*.35, 11*scale, Mint, false)
 	}
 	h.text(footer, left, height-56*scale, 11*scale, Muted, false)
 	h.text("AN ORIGINAL GAME, PRESERVED IN GO", left, height-33*scale, 9*scale, color.RGBA{90, 111, 112, 255}, false)

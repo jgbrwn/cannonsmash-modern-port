@@ -56,6 +56,7 @@ type Frame struct {
 	Impact        float64
 	OriginalModel bool
 	PlayerStates  [2]sim.PlayerState
+	BodyOffsets   [2]sim.BodyOffset
 }
 
 type Scene struct {
@@ -132,7 +133,7 @@ func (s *Scene) Draw(f Frame) {
 	s.drawShadows(f)
 	if f.OriginalModel && s.original != nil {
 		for i := range f.PlayerStates {
-			s.original.DrawPlayer(f.PlayerStates[i])
+			s.original.DrawPlayerDiff(f.PlayerStates[i], f.BodyOffsets[i])
 		}
 	} else {
 		for i := range f.Players {

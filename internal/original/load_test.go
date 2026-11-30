@@ -97,9 +97,19 @@ func TestAllClipsAllIntegerFramesProduceTwentyParts(t *testing.T) {
 	if p, err := m.Evaluate(Vec3{}, 1, 0, sim.SwingNormal, true, Vec3{Y: 1}); err != nil || len(p.Parts) != 20 {
 		t.Fatalf("idle swing 0 must render frame zero: parts=%d err=%v", len(p.Parts), err)
 	}
-	for _, swing := range []int{-1, 51} {
-		if _, err := m.Evaluate(Vec3{}, 1, swing, sim.SwingNormal, true, Vec3{Y: 1}); err == nil {
-			t.Fatalf("swing %d should fail", swing)
+	if _, err := m.Evaluate(Vec3{}, 1, -1, sim.SwingNormal, true, Vec3{Y: 1}); err == nil {
+		t.Fatal("negative swing should fail")
+	}
+	for _, swing := range []float64{math.NaN(), math.Inf(1)} {
+		if _, err := m.EvaluateFrame(Vec3{}, 1, swing, sim.SwingNormal, true, Vec3{Y: 1}, Vec3{}); err == nil {
+			t.Fatalf("swing %v should fail", swing)
+		}
+	}
+	// Long original serves retain the final authored pose after frame 49.
+	for _, swing := range []int{50, 80, 120, 160, 199} {
+		p, err := m.Evaluate(Vec3{}, 1, swing, sim.ServeSide2, true, Vec3{Y: 1})
+		if err != nil || len(p.Parts) != PartCount {
+			t.Fatalf("long serve swing %d disappeared: parts=%d err=%v", swing, len(p.Parts), err)
 		}
 	}
 }
@@ -216,6 +226,33 @@ func TestRequiredAssetCountAndBytes(t *testing.T) {
 	}
 	if counts[".dat"] != 20 || counts[".affine"] != 8 || counts[".quaternion"] != 64 {
 		t.Fatalf("runtime counts: %v", counts)
+	}
+}
+
+func TestBodyOffsetIsVisualTranslation(t *testing.T) {
+	m := loadTestModel(t)
+	state := sim.PlayerState{Side: 1, Swing: 12, Target: sim.Vec2{Y: 1}}
+	plain, err := m.EvaluatePlayer(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diff := sim.BodyOffset{X: .1, Y: -.05}
+	reached, err := m.EvaluatePlayerDiff(state, diff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range plain.Parts[:14] {
+		want := plain.Parts[i].Transform.TransformPoint(Vec3{})
+		got := reached.Parts[i].Transform.TransformPoint(Vec3{})
+		if got.sub(want.add(Vec3(diff))).length() > 1e-10 {
+			t.Fatalf("upper-body part %s offset got %+v want %+v", PartNames[plain.Parts[i].Part], got, want)
+		}
+	}
+	// m_diff reaches the original procedural IK. It is not a rigid foot
+	// translation: vertical reach can lift/rotate feet, as the source does.
+	if reached.Parts[16].Transform == plain.Parts[16].Transform ||
+		reached.Parts[19].Transform == plain.Parts[19].Transform {
+		t.Fatal("body offset failed to reach original procedural leg IK")
 	}
 }
 

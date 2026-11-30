@@ -57,6 +57,20 @@ const (
 	LevelTsuborish
 )
 
+// Style is the original PLAYER_* player class, not a gameplay modifier.
+// PenAttack is zero so existing Config literals retain their original behavior.
+type Style int
+
+const (
+	StylePenAttack Style = iota // PLAYER_PENATTACK / PenAttack
+	StylePenDrive               // PLAYER_PENDRIVE / PenDrive
+	StyleShakeCut               // PLAYER_SHAKECUT / ShakeCut
+)
+
+func validStyle(style Style) bool {
+	return style >= StylePenAttack && style <= StyleShakeCut
+}
+
 type Config struct {
 	Points        int // Original GAME_5PTS, GAME_11PTS or GAME_21PTS.
 	Level         Level
@@ -64,6 +78,8 @@ type Config struct {
 	WindowWidth   int   // Mouse coordinate space; defaults to the original 800.
 	WindowHeight  int   // Mouse coordinate space; defaults to the original 600.
 	SwitchButtons bool  // Original switchButtons (swaps power 1 and power 3).
+	NearStyle     Style // Human player class; zero/default is original PenAttack.
+	FarStyle      Style // Computer player class; zero/default is original PenAttack.
 }
 
 func DefaultConfig() Config {
@@ -93,6 +109,7 @@ type BallState struct {
 
 type PlayerState struct {
 	Side       int
+	Style      Style
 	X, V       Vec3
 	Status     int
 	StatusMax  int

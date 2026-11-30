@@ -4,12 +4,16 @@
 `reference/cannonsmash-original/csmash`. It is **not** based on the web remake's
 integrator. The principal sources are `Ball.cpp`, `Player.cpp`, `PenAttack.cpp`,
 `HumanController.cpp`, `ComController.cpp`, `ComPenAttackController.cpp`,
-`SoloPlay.cpp`, `PlayGame.cpp`, and constants in `ttinc.h`.
+`PenDrive.cpp`, `ShakeCut.cpp`, `ComPenDriveController.cpp`,
+`ComShakeCutController.cpp`, `SoloPlay.cpp`, `PlayGame.cpp`, and constants in
+`ttinc.h`.
 
 ## Frontend API
 
 ```go
 m := sim.NewMatch(sim.DefaultConfig())
+// Optional: cfg.NearStyle/cfg.FarStyle select StylePenAttack (default),
+// StylePenDrive or StyleShakeCut before calling NewMatch.
 for each original 10 ms tick {
     m.Step(sim.Input{MouseX: 400, MouseY: 300, Swing1: pressed})
     s := m.Snapshot() // value copy; safe to retain
@@ -25,7 +29,8 @@ current serve type is `Snapshot.Human.SwingType`. `SwitchButtons` implements the
 original left/right swap. Pause is a rising-edge toggle.
 
 Snapshots expose ball position/velocity/spin/status, both complete player
-states, score, service side, pause and game-over/winner. `Events` belongs to the
+states (including `PlayerState.Style`), score, service side, pause and
+game-over/winner. `Events` belongs to the
 latest step and contains hits, serves, table bounces, net contacts and points.
 The frontend should stop or replace the match when `GameOver` becomes true.
 
@@ -41,22 +46,28 @@ or zero rather than a newly invented error result.
   `float` casts. In particular `TICK`, table dimensions, `PHY`, `TABLE_E`, and
   `GRAVITY(spin)` retain float32 rounding. Thus `TICK` is intentionally not
   exactly 0.01 and `TICK*100` is intentionally not exactly 1.
-* Original PenAttack swing tables, delayed serve swing, automatic backswing,
-  positioning assist, stamina/status penalties, target solver levels, contact
-  windows and directional hit error are retained. Original quirks (including
-  net-contact behavior and the lack of deuce in five-point mode) are not
-  “fixed”.
-* The far CPU uses `ComController`/`ComPenAttackController`: prediction,
-  peak-point selection, acceleration increments, swing timing, level margin,
-  target selection and all four difficulty configurations.
+* Original shared `stype` swing tables, delayed serve swing, automatic
+  backswing, positioning assist, stamina/status penalties, target solver levels,
+  contact windows and directional hit error are retained. PenAttack, PenDrive
+  and ShakeCut use their own C++ `SwingType`, class coefficients and status
+  effects; ShakeCut also retains its serve-spin table and 0.95 after-swing
+  compound-assignment truncation. Original quirks (including net-contact
+  behavior and the lack of deuce in five-point mode) are not “fixed”.
+* The far CPU dispatches to `ComPenAttackController`, `ComPenDriveController`
+  or `ComShakeCutController`: prediction, style-specific hit-area/peak-point
+  selection, acceleration increments, swing timing, level margin, home position,
+  movement cap, target selection and all four difficulty configurations are
+  retained. CPU targeting uses the opponent's class for the original PenDrive
+  `RAND(4)` branch.
 * `PlayGame` service rotation, point attribution and 5/11/21-point endings are
   implemented. This is one game per `Match`; the original outer mode/game-count
   menu flow is left to the frontend.
 
-Only near human PenAttack versus far ComPenAttack is currently provided.
-ShakeCut/PenDrive, training, networking, camera/view state, audio and smash
-replay are intentionally out of scope. No replacement player type or simplified
-arcade physics is used.
+Near/far styles are independently selectable with `Config.NearStyle` and
+`Config.FarStyle`; their zero values preserve the original near human PenAttack
+versus far ComPenAttack setup. Training, networking, camera/view state, audio
+and smash replay are intentionally out of scope. No replacement player type or
+simplified arcade physics is used.
 
 ## Unavoidable/host adaptations
 
@@ -81,5 +92,7 @@ arcade physics is used.
 
 Run `go test ./internal/sim`. Tests include analytic ball goldens, float-cast
 checks, bounce/net invariants, legal rally and two-bounce serve solver shots,
-CPU toss/serve and return, human service/input edges, pause, scoring/deuce and
-full deterministic replay.
+CPU toss/serve and return for every style, class parameter/swing/status branches,
+style-specific AI movement/targeting, human service/input edges, pause,
+scoring/deuce and seeded deterministic replay. The default 1200-tick PenAttack
+replay fingerprint is also regression-checked.
