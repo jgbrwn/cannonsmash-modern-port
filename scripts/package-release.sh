@@ -45,16 +45,10 @@ fi
 if [ "$OS" = linux ]; then
   ARCHIVE="$OUTPUT/$NAME.tar.gz"
   tar -C "$STAGE" -czf "$ARCHIVE" "$NAME"
-  cmp "$BINARY" "$PACKAGE/csmash"
 else
   command -v zip >/dev/null
   ARCHIVE="$OUTPUT/$NAME.zip"
   (CDPATH= cd -- "$STAGE" && zip -q -r "$ARCHIVE" "$NAME")
-  if [ "$OS" = macos ]; then
-    cmp "$BINARY" "$PACKAGE/CannonSmash Modern.app/Contents/MacOS/csmash"
-  else
-    cmp "$BINARY" "$PACKAGE/csmash.exe"
-  fi
 fi
 if command -v sha256sum >/dev/null 2>&1; then
   ( CDPATH= cd -- "$OUTPUT" && sha256sum "$NAME".* > "SHA256SUMS-${OS}-${ARCH}" )

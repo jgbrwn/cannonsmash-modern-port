@@ -76,7 +76,7 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils zip
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils zip unzip
       - name: Native build and package
         shell: bash
         env:
@@ -102,7 +102,8 @@ jobs:
         run: |
           ./scripts/package-release.sh "$VERSION" windows amd64 build/csmash dist
           unzip -p dist/*.zip '*/csmash.exe' > dist/packaged-csmash.exe
-          cmp build/csmash dist/packaged-csmash.exe
+          sha256sum build/csmash dist/packaged-csmash.exe
+          test "$(sha256sum build/csmash | cut -d' ' -f1)" = "$(sha256sum dist/packaged-csmash.exe | cut -d' ' -f1)"
       - name: Package macOS app
         if: matrix.target == 'macos'
         env:
