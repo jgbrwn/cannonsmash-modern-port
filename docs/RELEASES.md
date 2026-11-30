@@ -7,7 +7,7 @@ Download the matching archive from GitHub Releases:
 | Platform | Package | Start |
 |---|---|---|
 | Windows 10/11, 64-bit Intel/AMD | `*-windows-amd64.zip` | `csmash.exe` |
-| macOS 11+, Apple Silicon | `*-macos-arm64.zip` | `CannonSmash Modern.app` |
+| macOS 13+ (Ventura), Apple Silicon | `*-macos-arm64.zip` | `CannonSmash Modern.app` |
 | Linux, 64-bit Intel/AMD | `*-linux-amd64.tar.gz` | `./csmash` |
 
 Every archive contains the self-contained game assets, `START-HERE.txt`,
@@ -20,6 +20,7 @@ future work. Graphics and sound hardware still need desktop playtesting;
 headless CI cannot certify the feel of mouse input or speaker output.
 
 macOS packages are native **Apple Silicon (arm64)**, unsigned and unnotarized.
+Go 1.27 requires macOS 13 or later, so the app declares that minimum explicitly.
 If macOS blocks an unsigned downloaded app, use Finder's standard security
 prompts or `xattr -dr com.apple.quarantine '/path/to/CannonSmash Modern.app'`
 only after verifying the SHA-256 checksum. Do not bypass security for an

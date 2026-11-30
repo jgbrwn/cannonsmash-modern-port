@@ -22,7 +22,7 @@ CI is configured to publish native preview packages on
 The first preview is being validated through the native build matrix:
 
 - **Windows 10/11 x64:** unzip and run `csmash.exe`.
-- **macOS 11+ Apple Silicon:** unzip and open `CannonSmash Modern.app`.
+- **macOS 13+ Apple Silicon:** unzip and open `CannonSmash Modern.app`.
 - **Linux x64:** extract and run `./csmash`.
 
 Each published package includes all game assets, startup instructions, licenses

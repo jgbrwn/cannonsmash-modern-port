@@ -112,6 +112,9 @@ jobs:
           ./scripts/package-release.sh "$VERSION" macos arm64 build/csmash dist
           unzip -p dist/*.zip '*/CannonSmash Modern.app/Contents/MacOS/csmash' > dist/packaged-csmash
           cmp build/csmash dist/packaged-csmash
+          unzip -p dist/*.zip '*/CannonSmash Modern.app/Contents/Info.plist' > dist/packaged-Info.plist
+          plutil -lint dist/packaged-Info.plist
+          plutil -extract LSMinimumSystemVersion raw dist/packaged-Info.plist | grep -x 13.0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cannonsmash-${{ matrix.target }}-${{ matrix.arch }}
