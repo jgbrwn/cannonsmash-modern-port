@@ -8,6 +8,12 @@ OS=${2:?target OS: linux macos windows}
 ARCH=${3:?target architecture: amd64 arm64}
 BINARY=${4:?path to native binary}
 OUTPUT=${5:-"$ROOT/dist"}
+# MSYS2's native Windows zip executable does not understand POSIX /d/...
+# paths. Convert archive destinations at the shell boundary, while retaining
+# ordinary POSIX paths on Linux and macOS.
+if command -v cygpath >/dev/null 2>&1; then
+  OUTPUT=$(cygpath -am "$OUTPUT")
+fi
 case "$OS" in linux|macos|windows) ;; *) echo "unsupported OS: $OS" >&2; exit 2;; esac
 case "$ARCH" in amd64|arm64) ;; *) echo "unsupported architecture: $ARCH" >&2; exit 2;; esac
 case "$VERSION" in *[!A-Za-z0-9._-]*|'') echo "unsafe version: $VERSION" >&2; exit 2;; esac
