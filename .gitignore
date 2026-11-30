@@ -1,6 +1,7 @@
 reference/
 /dist/
 /build/
+/.tmp/
 *.test
 *.out
 .csmash/

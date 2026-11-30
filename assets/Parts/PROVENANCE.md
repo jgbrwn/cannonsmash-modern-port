@@ -1,6 +1,6 @@
 # Original player assets — provenance
 
-These runtime files were copied **verbatim** from `reference/cannonsmash-original/csmash/Parts/` in the source snapshot audited by `reference/ASSETS-AUDIT.md`.
+These runtime files were copied **verbatim** from `csmash/Parts/` in the authoritative upstream snapshot below. `reference/` is an optional local development checkout, not a repository or build dependency. The asset selection and original-renderer investigation are recorded in `docs/ORIGINAL-ASSETS.md` and `docs/PROVENANCE.md`.
 
 - Upstream: https://github.com/nan/cannonsmash
 - Snapshot commit: `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (2008-03-26)

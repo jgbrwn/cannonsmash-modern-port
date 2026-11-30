@@ -1,10 +1,10 @@
 CannonSmash Modern
 Copyright (C) 2026 CannonSmash Modern contributors
 
-This is a derivative port of CannonSmash.
+This is an unofficial derivative port of CannonSmash.
 Original CannonSmash: Copyright (C) 2000-2008 Kanna Yoshihiro and contributors.
 Original project: https://github.com/nan/cannonsmash
-Reference revision: 31262b4ae8d0ee9b6e08418250385a4f2850f69a
+Reference revision: 31262b4ae8d0ee9b6e08418250385a4f2850f69a (0.7.0)
 
 The original and this derivative are licensed under GNU GPL version 2 or
 (at your option) any later version. See LICENSE. Original game assets are
@@ -20,6 +20,21 @@ The original credits identify:
   Christian Thumer - French translation and sound
   Miguel Santana - Portuguese translation and sound
 
-The bundled raylib-go bindings and raylib have their own licenses, available
-from their respective projects. DejaVu fonts retain their included license.
-No endorsement by the original authors is implied.
+The complete upstream CREDITS list, including Dan's player-model prototype,
+Hideaki Tanabe's opening music and other contributors, is included as
+licenses/CannonSmash-CREDITS.txt. This port does not currently bundle the
+original opening music, wall texture or localized French/Portuguese voices.
+The ESESoft notice accompanying the original parts.cpp component is retained
+in licenses/ESESoft-parts.txt.
+
+New modern court/HUD/shader code, procedural player art, enhanced procedural
+audio and its generator, application code and documentation were created for
+this derivative. They do not claim authorship of the original work.
+
+Third-party software notices are included in licenses/:
+  raylib-go (zlib), raylib (zlib), purego (Apache-2.0), ffi (MIT), GLFW (zlib).
+The raylib copyright from its source header is retained in licenses/raylib.txt.
+DejaVu fonts retain their embedded Bitstream Vera and Arev/Tavmjong Bah
+licenses, reproduced in licenses/DejaVu-fonts.txt; fonts are byte-identical
+to the unmodified Debian DejaVu Sans 2.37 files, with only local filenames
+changed. No endorsement by original authors or dependency authors is implied.

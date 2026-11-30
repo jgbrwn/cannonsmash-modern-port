@@ -1,0 +1,159 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+
+  linux-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Install native OpenGL and X11 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config file libgl1-mesa-dev libwayland-dev \
+            libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev
+      - name: Verify formatting
+        run: test -z "$(gofmt -l cmd internal tools)"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -trimpath -o build/csmash ./cmd/csmash
+      - name: Real OpenGL smoke test
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+          xvfb-run -a -s '-screen 0 1280x800x24' \
+            env LIBGL_ALWAYS_SOFTWARE=1 ./build/csmash -no-save -mute \
+            -smoke-frames 20 -screenshot "${{ runner.temp }}/csmash-smoke.png"
+
+  native-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+            arch: amd64
+            shell: msys2 {0}
+          - os: macos-latest
+            target: macos
+            arch: arm64
+            shell: bash
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Install MinGW toolchain
+        if: matrix.target == 'windows'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils zip
+      - name: Native build and package
+        shell: bash
+        env:
+          CGO_ENABLED: '1'
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
+        run: |
+          go test ./...
+          go build -trimpath -ldflags='-s -w' -o build/csmash ./cmd/csmash
+          file build/csmash
+          if [ "${{ matrix.target }}" = windows ]; then
+            file build/csmash | grep -E 'PE32\+.*x86-64|PE32\+.*x86_64'
+          else
+            file build/csmash | grep 'Mach-O 64-bit arm64 executable'
+          fi
+          ./scripts/package-release.sh "$VERSION" "${{ matrix.target }}" \
+            "${{ matrix.arch }}" build/csmash dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cannonsmash-${{ matrix.target }}-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  linux-package:
+    runs-on: ubuntu-24.04
+    needs: linux-test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config file libgl1-mesa-dev libwayland-dev \
+            libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev
+      - name: Native build and package
+        env:
+          CGO_ENABLED: '1'
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
+        run: |
+          go build -trimpath -ldflags='-s -w' -o build/csmash ./cmd/csmash
+          file build/csmash | grep 'ELF 64-bit LSB.*x86-64'
+          ./scripts/package-release.sh "$VERSION" linux amd64 build/csmash dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cannonsmash-linux-amd64
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native-build, linux-package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Exact tagged source archive
+        run: |
+          mkdir -p release
+          git archive --format=tar.gz --prefix=cannonsmash-modern-${{ github.ref_name }}/ \
+            -o release/cannonsmash-modern-${{ github.ref_name }}-source.tar.gz HEAD
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Combined SHA-256 checksums
+        run: cat release/SHA256SUMS-* > release/SHA256SUMS
+      - name: Publish prerelease binaries
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            release/*.zip
+            release/*.tar.gz
+            release/SHA256SUMS
+          body: |
+            Native CI-built desktop preview binaries. Single-player against the computer.
+            See START-HERE.txt in each package for controls, requirements and limitations.
+            macOS packages are Apple Silicon (arm64), unsigned and unnotarized.
+            Windows and macOS runtime feedback is especially welcome.

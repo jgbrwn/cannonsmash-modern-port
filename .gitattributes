@@ -1,0 +1,3 @@
+# Preserve upstream and third-party legal notices byte-for-byte. They are not
+# project-authored source and should not be whitespace-normalized.
+licenses/** -text whitespace=-trailing-space,-blank-at-eof

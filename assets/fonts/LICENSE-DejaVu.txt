@@ -1,3 +1,19 @@
+DejaVu Sans 2.37 font notices
+
+The files InterimSans.ttf and InterimSans-Bold.ttf are byte-identical to the
+unmodified DejaVu Sans Book and Bold files distributed by Debian's
+fonts-dejavu-core 2.37 package. Only the filenames in this project differ;
+the font data and embedded names are unchanged. The project uses an interim
+filename to avoid implying a newly designed typeface.
+
+The complete Bitstream Vera and Arev/Tavmjong Bah copyright and permission
+notices from the TTF name table are included at licenses/DejaVu-fonts.txt in
+the source repository and at licenses/DejaVu-fonts.txt in release packages.
+The fonts also retain their embedded notices.
+
+The Debian packaging copyright information below is retained for provenance;
+it does not replace the embedded font notices.
+
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: DejaVu fonts
 Upstream-Author: Stepan Roh <src@users.sourceforge.net> (original author),

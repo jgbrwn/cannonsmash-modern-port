@@ -1,141 +1,227 @@
 # CannonSmash Modern
 
-A lightweight, source-faithful desktop port of **CannonSmash**, written in Go with raylib-go. Original timing, physics, PenAttack controls and AI are separated from a modern, scalable 3D presentation.
+**A faithful, lightweight desktop revival of the classic open-source 3D table-tennis game.**
 
-> **Playable single-player development build:** choose original player styles, difficulty and 5/11/21-point matches. This is not yet a complete replacement for every original mode.
+CannonSmash Modern preserves the timing, physics, assisted mouse controls,
+player styles and computer opponents of **CannonSmash 0.7.0**, while replacing
+the obsolete windowing/UI stack with a small **Go + raylib-go** application.
+The simulation and presentation are separate: better graphics and sound do
+not quietly change how the original game plays.
 
-## What is implemented
+> **Early single-player preview.** Play against the computer with original
+> player styles, match lengths and difficulty levels. Training/replays,
+> networking and broader release playtesting are still ahead. See the
+> [roadmap](ROADMAP.md) for completed work and what comes next.
 
-- Original 100 Hz analytic ball flight, drag, side/top/backspin, table/net/floor collisions and target/serve solvers, with original `float` casts preserved inside `float64` calculations.
-- Original swing timing, contact rules, automatic backswing and positioning assist, status/form penalties, shot error and keyboard placement.
-- Original PenAttack, PenDrive and ShakeCut player mechanics, independently selectable for human and computer in **Match Setup** (`S`).
-- Style-specific computer planning, prediction and movement, with all four difficulty parameter sets (including Tsuborish).
-- Original service rotation, scoring and game endings for 5, 11 or 21 points.
-- Original 20-part DAT player meshes, all eight 50-frame animation clips, source-derived leg IK and visual-only predicted body reach, with readable opaque materials by default.
-- Modern procedural court, lightweight shader, ball trail and target marker, three cameras, scalable quality controls, pause/rematch and original PCM sound effects/score calls.
-- Persistent per-user match/presentation settings, a dedicated options screen and safe recovery from invalid configuration.
-- Headless deterministic simulation tests, multi-match soak coverage and real OpenGL frame benchmarks.
+![A rally in CannonSmash Modern](docs/screenshots/match.png)
+
+## Play
+
+CI is configured to publish native preview packages on
+[GitHub Releases](https://github.com/jgbrwn/cannonsmash-modern-port/releases).
+The first preview is being validated through the native build matrix:
+
+- **Windows 10/11 x64:** unzip and run `csmash.exe`.
+- **macOS 11+ Apple Silicon:** unzip and open `CannonSmash Modern.app`.
+- **Linux x64:** extract and run `./csmash`.
+
+Each published package includes all game assets, startup instructions, licenses
+and notices. You do **not** need Go, the original game or an asset download.
+Choose **LOW** in Options for underpowered graphics hardware.
+
+These are CI-built preview binaries, not signed store releases. macOS builds
+are currently arm64 and unnotarized; see [release requirements and
+troubleshooting](docs/RELEASES.md). Windows/macOS runtime feedback is
+especially useful. Linux receives a real OpenGL smoke test in CI.
+
+## Why this port?
+
+The goal is not to reinvent CannonSmash as a different sports game. It is to
+make the original desktop experience pleasant to run and build today:
+
+- **Faithful by default:** port the original C++ mechanics before improving
+  anything. Preserve deliberate and accidental gameplay quirks that affect play.
+- **Lightweight:** no editor runtime, heavyweight engine, network service or
+  external asset installation. Assets are embedded in one executable.
+- **Modern presentation:** clean scalable court/HUD, three cameras, original
+  animated models, quality presets, enhanced audio and persistent settings.
+- **Verifiable:** deterministic fixed-step tests, original-source citations,
+  long-match soak coverage, real rendered benchmarks and native CI packages.
+- **Cross-platform:** native desktop OpenGL on Windows, macOS and Linux.
+  Single-player first; LAN/internet play is a later phase.
+
+## Implemented
+
+- Original **100 Hz** analytic ball flight, drag, spin, table/net/floor
+  collisions and target/serve solvers, with original `float` casts preserved
+  inside `float64` calculations.
+- Original swing timing, contact rules, automatic backswing/position assist,
+  form/status penalties, shot error and keyboard placement.
+- **PenAttack, PenDrive and ShakeCut** mechanics, independently selectable for
+  human and computer in Match Setup (`S`).
+- Style-specific computer planning, prediction and movement across four
+  difficulty parameter sets, including Tsuborish.
+- Original service rotation, scoring and game endings for **5/11/21 points**.
+- Original 20-part DAT player meshes, eight 50-frame animation clips,
+  source-derived leg IK and visual-only predicted body reach.
+- Modern court/HUD, scalable quality, trail/target indicators, three cameras,
+  pause/rematch and fullscreen.
+- **Enhanced or Original audio:** distinct impacts, table/net sounds,
+  non-overlapping score calls, room/music buses and independent volume levels.
+- Atomic, validated per-user settings and safe recovery from bad config files.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| Mouse | Move the near-side player (original absolute-position velocity mapping) |
-| Left mouse | Power-1 swing; toss with power 1 when serving |
-| Middle mouse | Power-2 swing/toss |
-| Right mouse | Power-3 swing; toss with power 3 when serving |
-| `S` (menu) | Match setup: length, difficulty, player styles |
-| `↑` / `↓`, `←` / `→` (menus) | Select and change setup options |
+| Mouse | Move your player using the original absolute-position velocity mapping |
+| Left mouse | Backhand-style swing; low toss when serving |
+| Middle mouse | Cut/varied swing; medium toss when serving |
+| Right mouse | Forehand-style swing; high toss when serving |
+| Click again while serving | Strike the tossed ball |
+| `1`–`0`, `Q`–`P`, `A`–`;`, `Z`–`/` | Original shot-placement grid |
 | Space | Cycle normal, backspin and sidespin serve before tossing |
-| `1`–`0`, `Q`–`P`, `A`–`;`, `Z`–`/` | Set shot placement using the original keyboard grid: deep to short, with columns controlling direction |
+| `S` / `O` / `H` (menu) | Match setup / Options / How to play |
 | `Esc` / `P` | Pause/resume |
-| `Enter` | Start/rematch; resume from pause |
-| `Q` | Leave match / quit from menu |
+| `Q` | Leave match; quit from main menu |
 | `C` | Cycle tactical, broadcast and original-inspired cameras |
 | `T` | Toggle ball trail |
 | `F1` | Simulation status overlay |
-| `O` (menu) | Persistent graphics, sound, trail, camera and model options |
-| `F2` | Cycle graphics quality |
-| `F3` | Save a PNG screenshot |
-| `F4` | Toggle original animated / procedural modern players |
-| `F11` | Borderless fullscreen |
+| `F2` / `F4` | Graphics quality / original vs procedural player models |
+| `F3` / `F11` | Save a screenshot / borderless fullscreen |
 | `M` | Mute/unmute |
 
-Mouse coordinates are converted into the original **800×600 input space at every resolution**. The pointer is also moved 1/16 toward screen center on each **100 Hz simulation tick**, exactly as in `Event::SetNextMousePointer`; this behavior is part of the original movement feel.
+A swing starts on button **press**, not release. Mouse coordinates retain the
+original **800×600 input space at every resolution**, and the pointer eases
+1/16 toward center on each simulation tick. These details are important to
+the original feel.
 
-A swing is initiated by a mouse-button **press**, not release. During service, click once to toss and again when the ball falls into the strike window. The game deliberately retains the original assisted backswing and status/form system.
+**Rally buttons are not three direct power levels.** In 0.7.0, accepted normal
+swings set `m_pow=8`; the button argument helps select swing behavior and serve
+spin/toss. Earlier 0.4.5/0.4.6 releases had hold-to-charge power, and the
+official tutorial mentions drag-spin despite no active consumer in 0.7.0.
+The [sourced mouse investigation](docs/MOUSE-INVESTIGATION.md) explains this
+history without silently inventing a new control model.
 
-## Build and run
+## Stack and architecture
 
-Requirements: Go 1.27+, a C compiler, and raylib's native desktop dependencies. The initial build downloads raylib-go; raylib itself is bundled by that module.
+- **Go 1.27** for application, deterministic simulation, settings and tooling.
+- **raylib-go / raylib** (CGo) for desktop window/input, OpenGL rendering and audio.
+- Original **DAT + affine + quaternion** assets, embedded with `go:embed`.
+- No external game engine, runtime package manager or server dependency.
 
-### Debian/Ubuntu
+```text
+cmd/csmash/          executable entry point
+internal/sim/        pure-Go fixed-step original simulation; no raylib imports
+internal/app/        input sampling, accumulator, screens and event routing
+internal/render/     modern court, camera, players and HUD
+internal/original/   validated original model/animation/IK loader
+internal/audio/      sequential voice queue, buses and original/enhanced audio
+internal/settings/   validated, atomic per-user preferences
+assets/              embedded original and newly created assets
+tools/               deterministic enhanced-audio generator
+scripts/             native release packaging
+docs/                architecture, fidelity, provenance and validation
+```
+
+The renderer and audio system consume completed simulation state/events;
+they never advance physics. See [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Build from source
+
+Install **Go 1.27 or newer**, a C compiler and native desktop development
+libraries. On Debian/Ubuntu:
 
 ```sh
-sudo apt install build-essential libgl1-mesa-dev libxi-dev libxcursor-dev \
-  libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev \
-  libdrm-dev libgbm-dev libudev-dev libwayland-dev libxkbcommon-dev wayland-protocols
-go build -o build/csmash ./cmd/csmash
+sudo apt install build-essential pkg-config libgl1-mesa-dev libwayland-dev \
+  libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev \
+  libxcursor-dev libxi-dev
+
+go build -trimpath -o build/csmash ./cmd/csmash
 ./build/csmash
 ```
 
-Runtime shaders, fonts, sounds and models are embedded with `go:embed`; the executable can be launched from any working directory. Useful flags:
+Windows uses a native MinGW-w64 toolchain; macOS uses Clang and system
+Cocoa/OpenGL frameworks. CGo must be enabled. The included GitHub Actions
+workflow is the authoritative native build recipe for all three platforms.
+
+Useful launch options:
 
 ```sh
-./build/csmash -width 960 -height 600 -fps 60
-./build/csmash -mute                 # temporary mute, without changing preference
-./build/csmash -demo                 # launch into a diagnostic match
+./build/csmash -mute                 # temporary mute; do not change preference
 ./build/csmash -no-save              # defaults; never read/write settings
-./build/csmash -mute -smoke-frames 10 -screenshot /tmp/csmash.png
+./build/csmash -demo                 # diagnostic match
+./build/csmash -width 960 -height 600 -fps 60
 ```
 
-Windows and macOS use the same Go entry point, but native CGo toolchains and platform packaging still need CI/release validation. Do not mistake the current Linux build for a completed cross-platform release.
+## Audio, graphics and settings
 
-## Settings and low-spec rendering
+Options (`O`) saves quality, sound, audio mode/volumes, camera, trail and
+player models. Settings live in the OS per-user config directory under
+`cannonsmash-modern/settings.json`; malformed files do not prevent play.
 
-Audio defaults to **Enhanced**: distinct racket impacts, table/net sounds,
-sequential score calls, subtle room ambience and an optional ambient music loop.
-Choose **Original** in Options to retain the original sample playback. Separate
-master, effects, voice and music/room buses are saved per user. See
-[docs/AUDIO.md](docs/AUDIO.md) for asset generation and validation limits.
-
-Settings use the platform per-user config directory (`$XDG_CONFIG_HOME` or
-`~/.config` on Linux) under `cannonsmash-modern/settings.json`. Writes are
-validated and atomic. A malformed or unsupported file falls back to defaults
-without blocking play. `-settings PATH` is available for isolated testing;
-`-no-save` bypasses loading and saving entirely.
-
-**LOW** disables MSAA on the next launch and simplifies arena geometry, shadows,
-trail and impact effects. **BALANCED** and **HIGH** retain MSAA and progressively
-more presentation detail. None changes physics, input, AI or scoring. Measure a
-complete rendered match with:
+**LOW** disables MSAA on next launch and simplifies arena/effects. BALANCED
+and HIGH add presentation detail only. The benchmark prints real frame
+percentiles and gameplay counters:
 
 ```sh
-./build/csmash -mute -benchmark-quality 0 -benchmark-frames 300 -width 960 -height 640 -fps 1000
+./build/csmash -mute -benchmark-quality 0 -benchmark-frames 300 \
+  -width 960 -height 640 -fps 1000
 ```
 
-The opt-in benchmark discards 30 warmup frames, then prints mean/p50/p95/p99/max
-frame milliseconds, actual MSAA state, fixed simulation ticks and event counts.
-It is not a cross-platform certification: compare presets on the target machine.
+The enhanced audio bank is generated deterministically by the included Go
+synthesizer. See [AUDIO.md](docs/AUDIO.md) and [PERFORMANCE.md](docs/PERFORMANCE.md).
+
+![Audio and graphics options](docs/screenshots/options.png)
 
 ## Verify
 
 ```sh
 go test ./...
-# Optional real OpenGL smoke test on a headless Linux machine:
+go vet ./...
+```
+
+The test suite includes deterministic replays, original animation/transform
+regressions, settings corruption checks, mixer/queue tests and an 81-game
+soak covering all style pairings and match lengths. On headless Linux, a real
+OpenGL smoke test can run under Xvfb:
+
+```sh
 sudo apt install xvfb xauth
 xvfb-run -a -s '-screen 0 1280x800x24' env LIBGL_ALWAYS_SOFTWARE=1 \
-  ./build/csmash -mute -smoke-frames 10 -screenshot /tmp/csmash.png
+  ./build/csmash -mute -no-save -smoke-frames 20 \
+  -screenshot /tmp/csmash-smoke.png
 ```
 
-## Architecture
+## Fidelity and roadmap
 
-```text
-cmd/csmash/          small executable entry point
-internal/sim/        pure Go, fixed-step original simulation; no raylib imports
-internal/app/        input sampling, fixed-step accumulator, screens, event routing
-internal/render/     modern court, camera, players, HUD; simulation Z-up → raylib Y-up
-internal/original/   validated original DAT/affine/quaternion loader and leg IK
-internal/audio/      sequential voice queue, buses, original/enhanced playback
-assets/              redistributable original assets and modern replacements
-docs/                architecture, fidelity ledger, provenance
-```
+The behavioral authority is
+[`nan/cannonsmash` at `31262b4`](https://github.com/nan/cannonsmash/tree/31262b4ae8d0ee9b6e08418250385a4f2850f69a),
+whose source identifies itself as **0.7.0**. Earlier releases were inspected
+only for the input-history investigation; their mechanics were not mixed into
+the default port. The TypeScript remake is not the physics authority.
 
-Rendering never advances physics. The visual `m_diff` reach is projected from a cloned ball, retained per view and decayed on simulation ticks; it cannot change collisions, AI or scoring. `internal/settings` contains only validated preferences and imports no renderer. The application accumulates wall time and executes at most twelve 10 ms steps per frame, dropping excess elapsed time after long stalls rather than entering a spiral of death. Simulation RNG is match-local and deterministic in Go; libc `rand()` sequences were platform-dependent and are not claimed to be reproduced exactly.
+Known scope and next work are tracked in the [public roadmap](ROADMAP.md):
 
-## Fidelity scope
+- More recorded human playtests and original-C++ differential comparisons.
+- Training/practice and smash replays.
+- Further low-spec tuning, accessibility and presentation polish.
+- Native desktop graphics/audio feedback and packaging improvements.
+- LAN/internet multiplayer later, behind the existing simulation/input boundary.
 
-The authoritative reference is `nan/cannonsmash` at commit `31262b4ae8d0ee9b6e08418250385a4f2850f69a` (CannonSmash 0.7.0). The TypeScript remake is not used as the physics authority. Original quirks such as center-point collision tests, delayed serve swings, status-derived point attribution, and the lack of a two-point requirement in five-point mode are intentionally documented rather than silently changed.
+Read [original physics](docs/ORIGINAL-PHYSICS.md),
+[original assets](docs/ORIGINAL-ASSETS.md) and
+[provenance](docs/PROVENANCE.md) for exact implementation notes and limitations.
+Screenshots are real captures of the current desktop app, not mockups.
 
-The long soak completes 81 games across all style pairings and match lengths (585,505 ticks), checks invariants/scoring/events and repeats deterministic replays. It exercises 3,592 rally hits, including 1,808 driven human returns and all four serve types. It complements—not replaces—recorded human play and original C++ differential traces.
+## License and credits
 
-The original 0.7.0 input code has no direct mouse-speed-to-power path. Earlier
-0.4.5/0.4.6 releases did use hold-to-charge power, and the official tutorial
-mentions drag spin despite no active drag consumer. See the sourced
-[mouse investigation](docs/MOUSE-INVESTIGATION.md).
+CannonSmash was created by **Kanna Yoshihiro** and contributors. The original
+source grants **GNU GPL version 2 or later**. This derivative and its bundled
+original/new game assets use **GPL-2.0-or-later**; see [LICENSE](LICENSE),
+[NOTICE](NOTICE) and [PROVENANCE.md](docs/PROVENANCE.md).
 
-Still ahead: training/practice, smash replays, recorded human-input regressions, native releases and broader differential playtesting against a running original. LAN/internet play is a later phase and will use the isolated simulation/input boundary.
-
-## License and provenance
-
-CannonSmash was created by **Kanna Yoshihiro** and contributors. The original source carries **GPL-2.0-or-later** notices; this derivative port and bundled original assets are distributed under the same license. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [docs/PROVENANCE.md](docs/PROVENANCE.md). The DejaVu fonts retain their separate license in `assets/fonts/LICENSE-DejaVu.txt`.
+This is an unofficial port; no endorsement by the original authors is implied.
+DejaVu fonts and third-party dependencies retain their separate licenses in
+`assets/fonts/` and `licenses/`. Release archives include those notices and a
+link to the corresponding public source.
