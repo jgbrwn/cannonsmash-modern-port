@@ -11,6 +11,7 @@ player format.
 - All eight available 50-frame motion clips: one center affine and eight quaternion tracks per clip.
 - Original nested chest/head/shoulder/elbow/hand/racket transforms and separate hip transform.
 - Original procedural two-leg IK, including reach branches, pivots, segment lengths, and waist correction.
+- **Source mesh-index quirk preserved:** `legIK` hard-codes `renderparts(17/18/19)` on both legs. Both use `Lthigh/Lshin/Lfoot`, with separate hip/toe transforms. The `R*` leg files are loaded but not used by this renderer; in particular, `Rfoot01.dat` is a thin strip, not the complete shoe used by the original. A vertex-level test records the actual original shoe placement.
 - `PlayerView` placement `(X - 0.3*side, Y, 0)` and target-facing yaw. In particular, `PlayerState.X.Z` is **not** used as model elevation.
 - Original component quaternion interpolation, including the XYZ-only hemisphere test and no renormalization. Normal simulation ticks use integer frames.
 

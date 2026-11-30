@@ -198,11 +198,14 @@ func (m *Model) EvaluateFrame(position Vec3, side int, swing float64, swingType 
 	legRoot := hip.Mul(Translation(Vec3{Y: .159459, Z: -1.010000 - diff.Z}))
 	for _, right := range []bool{true, false} {
 		sign := 1.0
-		first, second, third := RThigh, RShin, RFoot
 		if !right {
 			sign = -1
-			first, second, third = LThigh, LShin, LFoot
 		}
+		// This is intentionally NOT the R* mesh set for the anatomical right
+		// leg. Original legIK renders hard-coded parts 17/18/19 on both calls,
+		// i.e. Lthigh/Lshin/Lfoot. Those files contain the complete shoe/leg
+		// geometry; the unused Rfoot01.dat is a thin incompatible strip.
+		first, second, third := LThigh, LShin, LFoot
 		hipPoint := Vec3{X: .1*sign + diff.X, Y: waistY, Z: waistZ + zWaistDiff}
 		toe := Vec3{X: .25 * sign}
 		legParts := legIK(legRoot, hipPoint, toe)
@@ -221,9 +224,10 @@ func bodyIK(diff *Vec3) float64 {
 	return diff.Z
 }
 
-// legIK ports the transform stack in partsmotion::legIK. It is procedural,
-// not an invented idle pose: all angles, reach branches and footSize are from
-// the original C++ (including its unusual toe/heel reach conventions).
+// legIK ports partsmotion::legIK. Vector updates use the original affine
+// helpers; matrix updates use glRotatef(-angle). These are opposite signs in
+// this package's conventional column-vector matrices. See leg_golden_test.go
+// for values recorded from the original C++ renderer, not a derived harness.
 func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 	var knee, heel, heel2, toe2 Vec3
 	localToe := toe.sub(hip)
@@ -232,7 +236,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 	if localToe.Z != 0 {
 		rot1 = -math.Atan2(localToe.X, localToe.Z)
 	}
-	local = local.Mul(rotateY(rot1))
+	local = local.Mul(rotateY(-rot1))
 	localToe = rotateY(rot1).TransformPoint(localToe)
 	if localToe.Y < 0 {
 		localToe.Y = -localToe.Y
@@ -244,7 +248,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 		if heel.Z != 0 {
 			rot2 = math.Atan2(heel.Y, heel.Z)
 		}
-		local = local.Mul(rotateX(rot2))
+		local = local.Mul(rotateX(-rot2))
 		toe2 = rotateX(rot2).TransformPoint(localToe)
 		heel2 = Vec3{Z: math.Hypot(heel.Y, heel.Z)}
 		if heel2.Z != 0 {
@@ -257,7 +261,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 		if localToe.Z != 0 {
 			rot2 = math.Atan2(localToe.Y, localToe.Z)
 		}
-		local = local.Mul(rotateX(rot2))
+		local = local.Mul(rotateX(-rot2))
 		toe2 = Vec3{Z: math.Hypot(localToe.Y, localToe.Z)}
 		if toe2.Z != 0 {
 			heel2.Z = ((thighLength+shinLength)*(thighLength+shinLength) - footSize*footSize + toe2.Z*toe2.Z) / (2 * toe2.Z)
@@ -275,7 +279,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 	knee = rotateX(rot3).TransformPoint(knee)
 	heel2 = rotateX(rot3).TransformPoint(heel2)
 	toe2 = rotateX(rot3).TransformPoint(toe2)
-	local = local.Mul(rotateX(rot3))
+	local = local.Mul(rotateX(-rot3))
 	thigh := root.Mul(local)
 	local = local.Mul(Translation(knee))
 	heel2 = heel2.sub(knee)
@@ -286,7 +290,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 	}
 	heel2 = rotateX(rot4).TransformPoint(heel2)
 	toe2 = rotateX(rot4).TransformPoint(toe2)
-	local = local.Mul(rotateX(rot4))
+	local = local.Mul(rotateX(-rot4))
 	shin := root.Mul(local)
 	local = local.Mul(Translation(heel2))
 	toe2 = toe2.sub(heel2)
@@ -294,7 +298,7 @@ func legIK(root Matrix, hip, toe Vec3) [3]Matrix {
 	if toe2.Z != 0 {
 		rot5 = math.Atan2(toe2.Y, toe2.Z)
 	}
-	local = local.Mul(rotateX(rot5))
+	local = local.Mul(rotateX(-rot5))
 	foot := root.Mul(local)
 	return [3]Matrix{thigh, shin, foot}
 }

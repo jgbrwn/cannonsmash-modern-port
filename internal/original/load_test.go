@@ -165,10 +165,14 @@ func TestProceduralLegSegmentLengths(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, parts := range [][3]int{{RThigh, RShin, RFoot}, {LThigh, LShin, LFoot}} {
-			h := partTransform(t, p, parts[0]).TransformPoint(Vec3{})
-			k := partTransform(t, p, parts[1]).TransformPoint(Vec3{})
-			a := partTransform(t, p, parts[2]).TransformPoint(Vec3{})
+		// Original legIK draws the same part indices for both anatomical legs.
+		for _, leg := range [][]DrawPart{p.Parts[14:17], p.Parts[17:20]} {
+			if leg[0].Part != LThigh || leg[1].Part != LShin || leg[2].Part != LFoot {
+				t.Fatalf("leg uses incompatible R* strip meshes: %+v", leg)
+			}
+			h := leg[0].Transform.TransformPoint(Vec3{})
+			k := leg[1].Transform.TransformPoint(Vec3{})
+			a := leg[2].Transform.TransformPoint(Vec3{})
 			if d := k.sub(h).length(); math.Abs(d-thighLength) > 2e-8 {
 				t.Errorf("swing %d thigh length %g", swing, d)
 			}
@@ -176,6 +180,22 @@ func TestProceduralLegSegmentLengths(t *testing.T) {
 				t.Errorf("swing %d shin length %g", swing, d)
 			}
 		}
+	}
+}
+
+func TestLegUsesOriginalCompleteShoeAtFloor(t *testing.T) {
+	m := loadTestModel(t)
+	p, err := m.Evaluate(Vec3{}, 1, 0, sim.SwingNormal, true, Vec3{Y: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Original renderparts(19), first leg: source vertex is Lfoot point 1
+	// (the second corner of polygon zero), not the thin Rfoot strip.
+	v := m.Meshes[LFoot].Points[1]
+	got := p.Parts[16].Transform.TransformPoint(v)
+	want := Vec3{X: -.007695133, Y: -.167919964, Z: .057025000}
+	if got.sub(want).length() > 2e-6 {
+		t.Fatalf("original right shoe vertex got %+v want %+v", got, want)
 	}
 }
 
